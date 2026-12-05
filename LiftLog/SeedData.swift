@@ -61,13 +61,13 @@ enum SeedData {
     /// Library additions after v1, applied once to existing installs too.
     static func upgrade(_ context: ModelContext) {
         let version = UserDefaults.standard.integer(forKey: "seedVersion")
-        guard version < 2 else { return }
+        guard version < 3 else { return }
         let library = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []
         func named(_ n: String) -> Exercise? { library.first { $0.name.lowercased() == n.lowercased() && !$0.isCustom } }
 
         // v2: plate-loaded machines, single-bell dumbbell work, kettlebells and carries.
         for n in ["Leg Press", "Hack Squat"] { named(n)?.plateLoaded = true }
-        named("Dumbbell Row")?.singleBell = true
+        if version < 2 { named("Dumbbell Row")?.singleBell = true }
         let added: [(String, Equipment, [String], [String], Int, Bool, Tracking)] = [
             // name, equipment, primary, secondary, rest, single bell, tracking
             ("Kettlebell Swing", .kettlebell, ["Glutes"], ["Hamstrings"], 90, true, .reps),
@@ -81,11 +81,19 @@ enum SeedData {
             ("Kettlebell Farmer's Carry", .kettlebell, ["Forearms"], ["Back", "Abs"], 90, false, .distance),
             ("Kettlebell Suitcase Carry", .kettlebell, ["Abs"], ["Forearms"], 90, true, .distance),
         ]
-        for (name, eq, primary, secondary, rest, single, tracking) in added where named(name) == nil {
+        for (name, eq, primary, secondary, rest, single, tracking) in added where version < 2 && named(name) == nil {
             context.insert(Exercise(name: name, equipment: eq, primary: primary, secondary: secondary,
                                     rest: rest, singleBell: single, tracking: tracking))
         }
+        // v3: one side at a time, logged as left + right.
+        if version < 3 {
+            try? context.save()
+            let all = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []
+            let sided = ["Bulgarian Split Squat", "Dumbbell Row", "Single-Arm Dumbbell Press", "Suitcase Carry",
+                         "Kettlebell Suitcase Carry", "Turkish Get Up", "Kettlebell Clean and Press"]
+            for e in all where !e.isCustom && sided.contains(e.name) { e.unilateral = true }
+        }
         try? context.save()
-        UserDefaults.standard.set(2, forKey: "seedVersion")
+        UserDefaults.standard.set(3, forKey: "seedVersion")
     }
 }

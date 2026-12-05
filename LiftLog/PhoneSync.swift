@@ -109,15 +109,15 @@ extension WorkoutSession {
         st.workoutName = w.name
         st.startedAt = w.startedAt
         st.unit = Units.symbol
-        let all = w.ordered.flatMap(\.orderedSets).filter { $0.kind != .warmup }
+        let all = w.ordered.flatMap(\.orderedSets).filter { $0.kind != .warmup && $0.isSetMarker }
         st.totalSets = all.count
         st.doneSets = all.filter(\.isCompleted).count
         if let s = tickTarget, let we = s.workoutExercise {
             st.hasSet = true
             st.exercise = we.name
             if let n = we.workingNumber(of: s) {
-                let total = we.orderedSets.filter { $0.kind != .warmup }.count
-                st.setTitle = "Set \(n) of \(total)"
+                let total = we.orderedSets.filter { $0.kind != .warmup && $0.isSetMarker }.count
+                st.setTitle = "Set \(n) of \(total)" + (s.side.map { " · \($0 == .left ? "Left" : "Right")" } ?? "")
             } else {
                 st.setTitle = "Warmup"
             }

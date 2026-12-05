@@ -113,7 +113,7 @@ struct RecentPanel: View {
                 Text("This week").font(.title2.bold())
                 HStack(spacing: 28) {
                     stat("Workouts", "\(week.count)")
-                    stat("Sets", "\(week.reduce(0) { $0 + $1.completedSets.filter { $0.kind.counts }.count })")
+                    stat("Sets", "\(week.reduce(0) { $0 + $1.ordered.reduce(0) { $0 + $1.completedSetCount } })")
                     stat("Volume", "\(Units.format(week.reduce(0) { $0 + $1.volume }.rounded())) \(Units.symbol)")
                 }
                 if let last = history.first {
@@ -126,7 +126,7 @@ struct RecentPanel: View {
                                 HStack {
                                     Text(we.name)
                                     Spacer()
-                                    Text("\(we.completedSets.count) sets · best \(best?.label ?? "–")")
+                                    Text("\(we.completedSetCount) sets · best \(best?.label ?? "–")")
                                         .monospacedDigit().foregroundStyle(.secondary)
                                 }
                                 .font(.subheadline)
@@ -382,8 +382,8 @@ struct WorkoutDetail: View {
                 Section(we.name) {
                     ForEach(we.orderedSets) { s in
                         HStack {
-                            Text(s.kind == .working ? "\(we.workingNumber(of: s) ?? 0)" : s.kind.short)
-                                .frame(width: 24, alignment: .leading)
+                            Text((s.kind == .working ? "\(we.workingNumber(of: s) ?? 0)" : s.kind.short) + (s.side?.rawValue ?? ""))
+                                .frame(width: 30, alignment: .leading)
                                 .foregroundStyle(s.kind == .warmup ? .orange : .secondary)
                             Text(s.fullLabel).monospacedDigit()
                             if let r = s.rpe { Text("@\(RPE.format(r))").foregroundStyle(.secondary) }
@@ -548,6 +548,7 @@ struct ExerciseEditor: View {
                     Stepper("\(exercise.equipment == .barbell ? "Bar" : "Sled") \(Units.format(exercise.barWeight)) \(Units.symbol)",
                             value: $exercise.barWeight, in: 0...200, step: Units.current.smallestJump)
                 }
+                Toggle("Log left and right separately", isOn: $exercise.unilateral)
                 Picker("Log", selection: Binding(get: { exercise.tracking }, set: { exercise.tracking = $0 })) {
                     Text("Weight × reps").tag(Tracking.reps)
                     Text("Weight × distance").tag(Tracking.distance)
@@ -852,6 +853,8 @@ struct ExercisePicker: View {
         let n = name.lowercased()
         if ["carry", "walk", "yoke"].contains(where: n.contains) { ex.tracking = .distance }
         if eq.isHandWeight, ["single", "one arm", "one-arm", "suitcase"].contains(where: n.contains) { ex.singleBell = true }
+        if ["single", "one arm", "one-arm", "one leg", "one-leg", "bulgarian", "split squat", "lunge", "pistol"]
+            .contains(where: n.contains) { ex.unilateral = true }
         context.insert(ex)
         try? context.save()
         search = ""

@@ -208,7 +208,7 @@ struct BottomBar: View {
     }
 
     private func setName(_ s: SetEntry, _ we: WorkoutExercise) -> String {
-        if let n = we.workingNumber(of: s) { return "set \(n)" }
+        if let n = we.workingNumber(of: s) { return "set \(n)" + (s.side.map { " \($0.rawValue)" } ?? "") }
         return "warmup"
     }
 }
@@ -335,7 +335,9 @@ struct SetRow: View {
             rpeMenu
             tickButton
         }
-        .padding(.vertical, 3)
+        // A left/right pair sits tight together as one set.
+        .padding(.top, set.side == .right ? 0 : 3)
+        .padding(.bottom, set.side == .left ? 0 : set.side == .right ? 6 : 3)
         .background(set.isCompleted ? Color.liftGreen.opacity(0.18) : .clear, in: .rect(cornerRadius: 8))
         .animation(.snappy(duration: 0.25), value: set.isCompleted)
         .overlay(alignment: .topLeading) {
@@ -353,15 +355,28 @@ struct SetRow: View {
     private var kindMenu: some View {
         Menu {
             ForEach(SetKind.allCases) { k in
-                Button(k.label) { Feedback.select(); set.kind = k }
+                Button(k.label) {
+                    Feedback.select()
+                    set.kind = k
+                    we.partner(of: set)?.kind = k
+                }
             }
             Divider()
             Button("Delete set", role: .destructive) { session.delete(set) }
         } label: {
-            Text(set.kind == .working ? "\(we.workingNumber(of: set) ?? 0)" : set.kind.short)
-                .font(.subheadline.weight(.bold).monospacedDigit())
-                .foregroundStyle(kindColor)
-                .frame(width: SetColumns.set, height: 34)
+            VStack(spacing: 0) {
+                if set.side != .right {
+                    Text(set.kind == .working ? "\(we.workingNumber(of: set) ?? 0)" : set.kind.short)
+                        .font(.subheadline.weight(.bold).monospacedDigit())
+                        .foregroundStyle(kindColor)
+                }
+                if let side = set.side {
+                    Text(side.rawValue)
+                        .font(.system(size: 10, weight: .heavy))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: SetColumns.set, height: 34)
         }
     }
 
@@ -377,8 +392,10 @@ struct SetRow: View {
     /// The same set last session; tap to copy it in.
     private var previous: SetEntry? {
         guard let prev = we.previousSession else { return nil }
-        let mine = we.orderedSets.filter { $0.kind == set.kind }
-        let theirs = prev.orderedSets.filter { $0.kind == set.kind }
+        let mine = we.orderedSets.filter { $0.kind == set.kind && $0.side == set.side }
+        // Last time may have been logged without sides; fall back to those rows.
+        let sided = prev.orderedSets.filter { $0.kind == set.kind && $0.side == set.side }
+        let theirs = sided.isEmpty ? prev.orderedSets.filter { $0.kind == set.kind && $0.isSetMarker } : sided
         guard let i = mine.firstIndex(where: { $0 === set }), i < theirs.count else { return nil }
         return theirs[i]
     }

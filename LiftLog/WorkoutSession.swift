@@ -94,15 +94,7 @@ final class WorkoutSession {
             we.targetRPE = item.targetRPE
             we.workout = w
             context.insert(we)
-            let prev = we.previousSession?.orderedSets.filter { $0.kind != .warmup } ?? []
-            for i in 0..<max(item.targetSets, 1) {
-                let p = i < prev.count ? prev[i] : prev.last
-                let carry = item.exercise?.tracking == .distance
-                let s = SetEntry(index: i, kind: .working, weight: p?.weight ?? 0,
-                                 reps: carry ? 0 : p?.reps ?? item.repHigh, rpe: nil, distance: p?.distance ?? 0)
-                s.workoutExercise = we
-                context.insert(s)
-            }
+            fillSets(we, count: max(item.targetSets, 1), defaultReps: item.repHigh)
         }
         begin(w)
     }
@@ -195,15 +187,8 @@ final class WorkoutSession {
             let we = WorkoutExercise(exercise: ex, order: order)
             we.workout = w
             context.insert(we)
-            let prev = we.previousSession?.orderedSets.filter { $0.kind != .warmup } ?? []
-            let count = max(prev.count, 3)
-            for i in 0..<count {
-                let p = i < prev.count ? prev[i] : prev.last
-                let s = SetEntry(index: i, weight: p?.weight ?? 0, reps: p?.reps ?? 0, rpe: nil,
-                                 distance: p?.distance ?? 0)
-                s.workoutExercise = we
-                context.insert(s)
-            }
+            let prev = we.previousSession?.orderedSets.filter { $0.kind != .warmup && $0.isSetMarker } ?? []
+            fillSets(we, count: max(prev.count, 3), defaultReps: 0)
             order += 1
             if firstAdded == nil { firstAdded = we }
         }
@@ -215,24 +200,59 @@ final class WorkoutSession {
         }
     }
 
+    /// Last session's sets for one side: left rows (or unsided) for the left, right rows (or unsided) otherwise.
+    private func pool(_ sets: [SetEntry], for side: Side?) -> [SetEntry] {
+        side == .left ? sets.filter { $0.side != .right } : sets.filter { $0.side != .left }
+    }
+
+    private func sides(_ we: WorkoutExercise) -> [Side?] {
+        we.exercise?.unilateral == true ? [.left, .right] : [nil]
+    }
+
+    /// New sets for an exercise, copied from last time. Unilateral exercises get a left and a right row per set.
+    private func fillSets(_ we: WorkoutExercise, count: Int, defaultReps: Int) {
+        let prev = we.previousSession?.orderedSets.filter { $0.kind != .warmup } ?? []
+        let carry = we.exercise?.tracking == .distance
+        var idx = 0
+        for i in 0..<count {
+            for side in sides(we) {
+                let from = pool(prev, for: side)
+                let p = i < from.count ? from[i] : from.last
+                let s = SetEntry(index: idx, kind: .working, weight: p?.weight ?? 0,
+                                 reps: carry ? 0 : p?.reps ?? defaultReps, rpe: nil, distance: p?.distance ?? 0)
+                s.side = side
+                s.workoutExercise = we
+                context.insert(s)
+                idx += 1
+            }
+        }
+    }
+
     @discardableResult
     func addSet(to we: WorkoutExercise, kind: SetKind = .working) -> SetEntry {
         let sets = we.orderedSets
-        let idx = (sets.last?.index ?? -1) + 1
+        var idx = (sets.last?.index ?? -1) + 1
         let prevSets = we.previousSession?.orderedSets.filter { $0.kind != .warmup } ?? []
-        let workingIdx = sets.filter { $0.kind != .warmup }.count
-        let source = sets.last ?? (workingIdx < prevSets.count ? prevSets[workingIdx] : nil)
-        let s = SetEntry(index: idx, kind: kind, weight: source?.weight ?? 0, reps: source?.reps ?? 0, rpe: nil,
-                         distance: source?.distance ?? 0)
-        s.workoutExercise = we
-        context.insert(s)
+        let workingIdx = sets.filter { $0.kind != .warmup && $0.isSetMarker }.count
+        var first: SetEntry?
+        for side in sides(we) {
+            let from = pool(prevSets, for: side)
+            let source = pool(sets, for: side).last ?? (workingIdx < from.count ? from[workingIdx] : nil)
+            let s = SetEntry(index: idx, kind: kind, weight: source?.weight ?? 0, reps: source?.reps ?? 0, rpe: nil,
+                             distance: source?.distance ?? 0)
+            s.side = side
+            s.workoutExercise = we
+            context.insert(s)
+            idx += 1
+            if first == nil { first = s }
+        }
         try? context.save()
-        return s
+        return first!
     }
 
     func addWarmups(to we: WorkoutExercise) {
         Feedback.tap()
-        guard we.exercise?.tracking != .distance,
+        guard we.exercise?.tracking != .distance, we.exercise?.unilateral != true,
               let first = we.orderedSets.first(where: { $0.kind != .warmup }), first.weight > 0 else { return }
         let ramp = Lift.warmupRamp(to: first.weight, bar: we.exercise?.barWeight ?? 0,
                                    step: Units.current.smallestJump)
@@ -248,6 +268,8 @@ final class WorkoutSession {
 
     func delete(_ set: SetEntry) {
         Feedback.destructive()
+        // A left/right pair is one set: deleting either side deletes both.
+        if let other = set.workoutExercise?.partner(of: set) { context.delete(other) }
         context.delete(set)
         try? context.save()
     }
@@ -313,6 +335,13 @@ final class WorkoutSession {
             guard set.isCompleted else { return }
             checkPR(set, in: we)
             try? context.save()
+        }
+
+        // Left side done: go straight to the right, no rest between sides.
+        if set.side == .left, let right = we.partner(of: set), !right.isCompleted {
+            current = we
+            pane = .preSet(we)
+            return
         }
 
         // Supersets alternate: after A, go straight to B; rest only after the round.
@@ -502,7 +531,7 @@ final class WorkoutSession {
 
     private func nextLabels(for we: WorkoutExercise) -> (String, String) {
         let set = we.nextOpenSet
-        let n = set.flatMap { we.workingNumber(of: $0) }.map { " · set \($0)" } ?? ""
+        let n = set.flatMap { s in we.workingNumber(of: s).map { " · set \($0)\(s.sideSuffix)" } } ?? ""
         return (we.name + n, set.map(\.fullLabel) ?? "")
     }
 

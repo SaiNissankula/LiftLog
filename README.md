@@ -79,6 +79,7 @@ You can swipe to pin a view (plate loader, last session, trend), and the next ti
 - Dumbbells and kettlebells as a pair or a single bell. You log the weight of one bell; a pair counts twice toward volume, a single bell once. The plate loader is only for barbells and plate-loaded machines.
 - Carries (farmer's, suitcase) log weight × distance in yards or meters, following your unit. Their PRs are heaviest and longest, and they import from and export to Strong and Hevy.
 - Supersets that alternate exercises and only start rest after the round.
+- Unilateral moves (Bulgarian split squats, single-arm presses) log left and right as two rows under one set number. Ticking left goes straight to right; rest starts after the right side, and the pair counts as one set.
 - Routines, history and an exercise library with your own cues.
 - A rest Live Activity on the lock screen and outer display.
 - Units in lb or kg, and a plate inventory that matches your gym.

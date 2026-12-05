@@ -194,7 +194,7 @@ extension Workout {
         for (i, we) in ordered.enumerated() {
             guard let ex = we.exercise else { continue }
             let item = RoutineExercise(exercise: ex, order: i)
-            let working = we.orderedSets.filter { $0.kind != .warmup }
+            let working = we.orderedSets.filter { $0.kind != .warmup && $0.isSetMarker }
             item.targetSets = max(working.count, 1)
             let reps = working.map(\.reps).filter { $0 > 0 }
             item.repLow = we.repLow ?? reps.min() ?? 8

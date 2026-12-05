@@ -246,8 +246,10 @@ struct NextSetSummary: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("\(we.name) · \(we.workingNumber(of: set).map { "set \($0)" } ?? "warmup")")
+            Text("\(we.name) · \(we.workingNumber(of: set).map { "set \($0)" } ?? "warmup")\(set.sideSuffix)")
                 .font(big ? .title3.weight(.semibold) : .headline)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
                 .foregroundStyle(.secondary)
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(Units.format(set.weight))
@@ -310,8 +312,8 @@ struct LastSessionCard: View {
                 }
                 ForEach(prev.orderedSets) { s in
                     HStack {
-                        Text(s.kind == .working ? "\(prev.workingNumber(of: s) ?? 0)" : s.kind.short)
-                            .frame(width: 22, alignment: .leading)
+                        Text((s.kind == .working ? "\(prev.workingNumber(of: s) ?? 0)" : s.kind.short) + (s.side?.rawValue ?? ""))
+                            .frame(width: 30, alignment: .leading)
                             .foregroundStyle(s.kind == .warmup ? .orange : .secondary)
                         Text(s.label).font(.headline.monospacedDigit())
                         if let r = s.rpe { Text("@\(RPE.format(r))").font(.subheadline).foregroundStyle(.secondary) }
@@ -396,7 +398,8 @@ struct HandWeightCard: View {
     private var caption: String {
         let w = "\(Units.format(weight)) \(Units.symbol)"
         return pair ? "Two \(w) \(noun)s, \(Units.format(weight * 2)) \(Units.symbol) in hand. Volume counts both."
-                    : "One \(w) \(noun). Log reps for one side; volume counts it once."
+                    : exercise.unilateral ? "One \(w) \(noun). Left and right are logged as one set."
+                    : "One \(w) \(noun). Volume counts it once."
     }
 
     @ViewBuilder private var bell: some View {
@@ -527,11 +530,11 @@ struct ExerciseDoneView: View {
                 Text("\(done.name) done").font(.title2.bold())
                 if done.exercise?.tracking == .distance {
                     let top = done.completedSets.filter { $0.kind.counts }.max { $0.weight * $0.distance < $1.weight * $1.distance }
-                    Text("\(done.completedSets.count) sets · best \(top?.fullLabel ?? "–")")
+                    Text("\(done.completedSetCount) sets · best \(top?.fullLabel ?? "–")")
                         .foregroundStyle(.secondary)
                 } else {
                     let best = done.completedSets.filter { $0.kind.counts }.map(\.e1RM).max() ?? 0
-                    Text("\(done.completedSets.count) sets · best e1RM \(Units.format(best.rounded())) \(Units.symbol)")
+                    Text("\(done.completedSetCount) sets · best e1RM \(Units.format(best.rounded())) \(Units.symbol)")
                     .foregroundStyle(.secondary)
                 }
             }
@@ -544,7 +547,7 @@ struct ExerciseDoneView: View {
                     }
                     let first = next.orderedSets.first { $0.kind != .warmup }
                     let hasWarmups = next.orderedSets.contains { $0.kind == .warmup }
-                    if let w = first?.weight, w > 0, !hasWarmups,
+                    if let w = first?.weight, w > 0, !hasWarmups, next.exercise?.unilateral != true,
                        next.exercise?.tracking == .reps,
                        next.exercise?.equipment == .barbell || next.exercise?.usesHandWeights == true {
                         let ramp = Lift.warmupRamp(to: w, bar: next.exercise?.barWeight ?? 0,
@@ -637,7 +640,7 @@ struct SummaryView: View {
                 Text(w.name).font(.largeTitle.bold())
                 HStack(spacing: 24) {
                     stat("Time", w.duration.clock)
-                    stat("Sets", "\(w.completedSets.filter { $0.kind.counts }.count)")
+                    stat("Sets", "\(w.ordered.reduce(0) { $0 + $1.completedSetCount })")
                     stat("Volume", "\(Units.format(w.volume.rounded())) \(Units.symbol)")
                 }
                 let prs = w.prs
@@ -717,7 +720,7 @@ struct MuscleVolume: View {
     private func volumeByMuscle() -> [(String, Int)] {
         var counts: [String: Int] = [:]
         for we in workout.ordered {
-            let n = we.completedSets.filter { $0.kind.counts }.count
+            let n = we.completedSetCount
             guard n > 0 else { continue }
             counts[we.exercise?.primaryMuscle ?? "Other", default: 0] += n
         }
@@ -851,7 +854,7 @@ struct WorkoutProgress {
         var byMuscle: [String: SessionDashboard.MuscleRow] = [:]
         var order: [String] = []
         for we in w.ordered {
-            let sets = we.orderedSets.filter { $0.kind.counts }
+            let sets = we.orderedSets.filter { $0.kind.counts && $0.isSetMarker }
             let d = sets.filter(\.isCompleted).count
             done += d
             planned += sets.count

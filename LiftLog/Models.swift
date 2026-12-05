@@ -9,6 +9,12 @@ nonisolated enum Equipment: String, Codable, CaseIterable, Identifiable {
     var isHandWeight: Bool { self == .dumbbell || self == .kettlebell }
 }
 
+/// Unilateral exercises log each set as a left row and a right row.
+nonisolated enum Side: String, Codable {
+    case left = "L", right = "R"
+    var word: String { self == .left ? "left" : "right" }
+}
+
 /// What a set measures besides weight.
 nonisolated enum Tracking: String, Codable, CaseIterable, Identifiable {
     case reps, distance
@@ -57,6 +63,8 @@ final class Exercise {
     var plateLoaded: Bool = false
     /// Dumbbells and kettlebells: one bell (single-arm, suitcase carry) instead of a pair.
     var singleBell: Bool = false
+    /// One side at a time (Bulgarian split squat, single-arm press): sets are logged as left + right.
+    var unilateral: Bool = false
     var trackingRaw: String = Tracking.reps.rawValue
     var defaultRestSeconds: Int = 120
     var notes: String = ""
@@ -74,8 +82,10 @@ final class Exercise {
 
     init(name: String, equipment: Equipment, primary: [String], secondary: [String] = [],
          barWeight: Double = 0, rest: Int = 120, isCustom: Bool = false,
-         singleBell: Bool = false, plateLoaded: Bool = false, tracking: Tracking = .reps) {
+         singleBell: Bool = false, plateLoaded: Bool = false, tracking: Tracking = .reps,
+         unilateral: Bool = false) {
         self.singleBell = singleBell
+        self.unilateral = unilateral
         self.plateLoaded = plateLoaded
         self.trackingRaw = tracking.rawValue
         self.name = name
@@ -217,6 +227,18 @@ final class WorkoutExercise {
     var name: String { exercise?.name ?? "Exercise" }
     var orderedSets: [SetEntry] { (sets ?? []).sorted { $0.index < $1.index } }
     var completedSets: [SetEntry] { orderedSets.filter(\.isCompleted) }
+    /// Sets as a lifter counts them: a left + right pair is one set, counted when the right is ticked.
+    var completedSetCount: Int { completedSets.filter { $0.isSetMarker && $0.kind.counts }.count }
+
+    /// The other side of a left/right pair.
+    func partner(of set: SetEntry) -> SetEntry? {
+        guard let side = set.side else { return nil }
+        let sets = orderedSets
+        guard let i = sets.firstIndex(where: { $0 === set }) else { return nil }
+        let j = side == .left ? i + 1 : i - 1
+        guard sets.indices.contains(j), sets[j].side != nil, sets[j].side != side else { return nil }
+        return sets[j]
+    }
     var nextOpenSet: SetEntry? { orderedSets.first { !$0.isCompleted } }
     var isDone: Bool { !orderedSets.isEmpty && orderedSets.allSatisfy(\.isCompleted) }
 
@@ -235,7 +257,8 @@ final class WorkoutExercise {
     /// Working-set number (warmups not counted), 1-based, for display.
     func workingNumber(of set: SetEntry) -> Int? {
         guard set.kind != .warmup else { return nil }
-        let working = orderedSets.filter { $0.kind != .warmup }
+        // Left and right rows share a number.
+        let working = orderedSets.filter { $0.kind != .warmup && $0.side == set.side }
         return (working.firstIndex { $0 === set } ?? 0) + 1
     }
 }
@@ -245,6 +268,8 @@ final class SetEntry {
     var workoutExercise: WorkoutExercise?
     var index: Int = 0
     var kindRaw: String = SetKind.working.rawValue
+    /// "L" or "R" for unilateral exercises, nil otherwise.
+    var sideRaw: String?
     var weight: Double = 0
     var reps: Int = 0
     /// Carries: in yards (lb) or meters (kg), like weight follows the unit setting.
@@ -270,6 +295,14 @@ final class SetEntry {
         set { kindRaw = newValue.rawValue }
     }
     var isCompleted: Bool { completedAt != nil }
+    var side: Side? {
+        get { sideRaw.flatMap(Side.init(rawValue:)) }
+        set { sideRaw = newValue?.rawValue }
+    }
+    /// Counts as one set: every unsided row, and the right row of a pair.
+    var isSetMarker: Bool { side != .left }
+    /// " · left" for unilateral rows.
+    var sideSuffix: String { side.map { " · \($0.word)" } ?? "" }
     var isDistance: Bool { workoutExercise?.exercise?.tracking == .distance }
     /// Distance sets have no rep max.
     var e1RM: Double { isDistance ? 0 : Lift.e1RM(weight: weight, reps: reps, rpe: rpe) }

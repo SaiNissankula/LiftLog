@@ -497,7 +497,10 @@ enum Exporter {
                     case .warmup: order = "W"
                     case .drop: order = "D"
                     case .failure: order = "F"
-                    case .working: n += 1; order = "\(n)"
+                    case .working:
+                        // Left and right rows of a pair share a set number.
+                        if s.side != .right { n += 1 }
+                        order = "\(n)"
                     }
                     let cells = [f.string(from: w.startedAt), w.name, dur, we.name, order, Units.format(s.weight),
                                  "\(s.reps)", distanceCell(s), "0", we.notes, w.notes, s.rpe.map { RPE.format($0) } ?? ""]
