@@ -14,19 +14,19 @@ A strength-training logger built for a foldable phone. When the phone is open, t
 
 ## Why I built this: SDE → PM → FDE
 
-I started as a software engineer, moved into product management, and I'm now heading toward forward deployed engineering. This project is my test run for that move.
+**I believe product sense only comes from walking a mile in the customer's shoes.** Not from a dashboard, a survey or a spec, but from being there when the product gets used and feeling exactly where it breaks. That's raw forward deployment, and it's why I'm moving toward forward deployed engineering.
 
-What I've learned across both roles is where I do my best work: close to the people using the thing, where the real pain points show up. Specs and roadmaps tell you what people say they want. Standing next to someone as they use the product tells you where it actually breaks. A forward deployed engineer works in that second place, embedded with the user, finding the friction and shipping the fix while the context is still fresh. That's the job I want.
+I started as a software engineer and moved into product management. Both roles taught me the same lesson from different sides. As an engineer I could build anything, but I didn't always know what was worth building. As a PM I learned to ask the right questions, but the best answers never came from a meeting room. They came from watching real people hit real friction. A forward deployed engineer lives where those two meet: embedded with the user, close enough to see the pain, and technical enough to fix it on the spot.
 
-So I picked a problem I live every week. I lift, I've logged in both Strong and Hevy, and when I moved to an iPhone Duo, which unfolds into a small tablet, the gaps in both apps went from minor annoyances to friction on every set. I was the user, on the gym floor, with the pain right in front of me.
+LiftLog is my exploratory project for that move, and every idea in it came from the gym floor. I lift, I've logged in both Strong and Hevy, and when I moved to an iPhone Duo, which unfolds into a small tablet, the gaps in both apps went from minor annoyances to friction on every set. I didn't brainstorm features at a desk. I noticed them mid-workout: a button I couldn't hit with chalky hands, a plate loader showing up for dumbbells, no way to log my left and right leg on split squats. Between sets I wrote it down, and before my next session it was fixed.
 
-I worked on it the way I'd want to work as an FDE:
+That's how I want to work as an FDE:
 
-- **Find the pain where it happens.** I mapped my own session moment by moment and wrote down exactly where each app broke (below).
-- **Decide fast, cut hard.** I made every product call and kept a written list of what I cut and why.
-- **Close the loop in hours, not sprints.** Much of v1 came from notes I took between sets and shipped the same day (see [Built from the gym floor](#built-from-the-gym-floor)).
+- **Be where the pain happens.** I mapped my own session moment by moment and wrote down exactly where each app broke (below).
+- **Turn what you see into decisions.** I made every product call and kept a written list of what I cut and why.
+- **Close the loop in hours, not sprints.** Much of v1 came straight from notes taken between sets (see [Built from the gym floor](#built-from-the-gym-floor)).
 
-I built it with Claude Code as my engineering partner. The problem framing, pain points, decisions and scope cuts are mine, and my engineering background let me direct and review the build. Most of the Swift was written by Claude under my direction. Being able to go from "this is annoying mid-set" to a working fix that quickly is the FDE skill set I'm trying to show here.
+I built it with Claude Code as my engineering partner. The observations, pain points, decisions and scope cuts are mine, and my engineering background let me direct and review the build. Most of the Swift was written by Claude under my direction. Going from "this is annoying mid-set" to a working fix that fast is the forward deployed loop I want to run for customers.
 
 ## Built from the gym floor
 
