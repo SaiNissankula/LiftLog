@@ -295,14 +295,21 @@ final class WorkoutSession {
 
     func tick(_ set: SetEntry) {
         guard let we = set.workoutExercise, !set.isCompleted else { return }
+        // Feel first: the click and haptic go out before any work, so they land with the finger.
+        Feedback.setTicked()
         set.completedAt = Date()
         if set.reps == 0, let prev = we.orderedSets.last(where: { $0.isCompleted && $0 !== set }) {
             set.reps = prev.reps
         }
         pin = nil
-        Feedback.setTicked()
-        checkPR(set, in: we)
-        try? context.save()
+        // PR check walks the exercise's whole history and saving hits disk. Neither needs to block
+        // the frame that shows the tick, so they run right after it.
+        Task { @MainActor in
+            await Task.yield()
+            guard set.isCompleted else { return }
+            checkPR(set, in: we)
+            try? context.save()
+        }
 
         // Supersets alternate: after A, go straight to B; rest only after the round.
         let group = supersetMembers(of: we)
@@ -337,10 +344,13 @@ final class WorkoutSession {
     }
 
     func untick(_ set: SetEntry) {
-        set.completedAt = nil
         Feedback.setUnticked()
-        for r in set.records ?? [] { context.delete(r) }
-        try? context.save()
+        set.completedAt = nil
+        Task { @MainActor in
+            await Task.yield()
+            for r in set.records ?? [] { context.delete(r) }
+            try? context.save()
+        }
     }
 
     /// Typing into a set row early: the pane moves to Before a set; the timer keeps running.
