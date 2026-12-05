@@ -597,8 +597,16 @@ struct ExercisePicker: View {
             Spacer()
             Text(title).font(.headline)
             Spacer()
-            // Mirrors Cancel so the title stays centred.
-            Button("Cancel") {}.hidden()
+            // Second way to commit, mirrored opposite Cancel. Hidden until something is picked.
+            Button {
+                commit()
+            } label: {
+                Text("Add\(picked.isEmpty ? "" : " \(picked.count)")")
+                    .font(.headline)
+                    .contentTransition(.numericText())
+            }
+            .opacity(picked.isEmpty ? 0 : 1)
+            .disabled(picked.isEmpty)
         }
         .padding(.horizontal, 16)
         .padding(.top, 14)
@@ -708,10 +716,17 @@ struct ExercisePicker: View {
         }
     }
 
-    /// The one place to commit: always visible, says exactly what will happen.
+    /// The one place to commit. Empty: a quiet hint. Once something is picked, a big green
+    /// button springs up, bounces on every pick and says exactly what will happen.
     private var addBar: some View {
         VStack(spacing: 8) {
-            if !picked.isEmpty {
+            if picked.isEmpty {
+                Label("Tap exercises to pick them", systemImage: "hand.tap")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .padding(.vertical, 12)
+                    .transition(.opacity)
+            } else {
                 ScrollView(.horizontal) {
                     HStack(spacing: 6) {
                         ForEach(Array(picked.enumerated()), id: \.element.persistentModelID) { i, ex in
@@ -727,39 +742,56 @@ struct ExercisePicker: View {
                                 .background(Color(.tertiarySystemFill), in: .capsule)
                             }
                             .buttonStyle(.plain)
+                            .transition(.scale.combined(with: .opacity))
                         }
                     }
                     .padding(.horizontal, 16)
                 }
                 .scrollIndicators(.hidden)
-            }
-            Button {
-                Feedback.success()
-                onPick(picked)
-                onClose()
-            } label: {
-                Text(addLabel)
-                    .font(.headline)
+                Button {
+                    commit()
+                } label: {
+                    HStack(spacing: 10) {
+                        Text(addLabel)
+                            .contentTransition(.numericText())
+                        Image(systemName: "arrow.right.circle.fill")
+                            .font(.title2)
+                    }
+                    .font(.title3.weight(.bold))
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
+                    .padding(.vertical, 12)
+                }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.capsule)
+                .tint(.liftGreen)
+                .foregroundStyle(.black)
+                .shadow(color: Color.liftGreen.opacity(0.55), radius: 14, y: 4)
+                .keyframeAnimator(initialValue: 1.0, trigger: picked.count) { view, scale in
+                    view.scaleEffect(scale)
+                } keyframes: { _ in
+                    SpringKeyframe(1.06, duration: 0.12)
+                    SpringKeyframe(1.0, duration: 0.25)
+                }
+                .padding(.horizontal, 16)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
             }
-            .buttonStyle(.borderedProminent)
-            .tint(.liftGreen)
-            .foregroundStyle(.black)
-            .disabled(picked.isEmpty)
-            .padding(.horizontal, 16)
         }
         .padding(.top, 10)
         .padding(.bottom, 10)
+        .frame(maxWidth: .infinity)
         .background(.bar)
+        .animation(.spring(duration: 0.35, bounce: 0.3), value: picked.isEmpty)
+    }
+
+    private func commit() {
+        guard !picked.isEmpty else { return }
+        Feedback.success()
+        onPick(picked)
+        onClose()
     }
 
     private var addLabel: String {
-        switch picked.count {
-        case 0: "Tap exercises to select"
-        case 1: "Add 1 exercise"
-        default: "Add \(picked.count) exercises"
-        }
+        picked.count == 1 ? "Add 1 exercise" : "Add \(picked.count) exercises"
     }
 
     // MARK: Logic

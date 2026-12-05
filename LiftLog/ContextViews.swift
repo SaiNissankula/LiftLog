@@ -15,7 +15,12 @@ struct ContextPane: View {
                 content
                     .padding(wide ? 24 : 16)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .id(contentKey)
+                    .transition(.asymmetric(
+                        insertion: .opacity.combined(with: .offset(y: 14)),
+                        removal: .opacity))
             }
+            .animation(.smooth(duration: 0.3), value: contentKey)
             .scrollBounceBehavior(.basedOnSize)
             if session.pane != .summary { pinDots }
         }
@@ -33,6 +38,10 @@ struct ContextPane: View {
             guard abs(v.translation.width) > abs(v.translation.height) * 1.5 else { return }
             cyclePin(forward: v.translation.width < 0)
         })
+    }
+
+    private var contentKey: String {
+        session.pin.map { "pin-\($0.rawValue)" } ?? session.pane.key
     }
 
     private var showRestHeader: Bool {

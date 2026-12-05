@@ -57,11 +57,14 @@ struct RootView: View {
         Group {
             if session.isActive {
                 WorkoutView()
-                    .transition(.move(edge: .bottom))
+                    .transition(.asymmetric(
+                        insertion: .opacity.combined(with: .offset(y: 30)).combined(with: .scale(scale: 0.98)),
+                        removal: .opacity.combined(with: .scale(scale: 0.98))))
             } else {
                 HomeView()
+                    .transition(.opacity)
             }
         }
-        .animation(.snappy, value: session.isActive)
+        .animation(.smooth(duration: 0.4), value: session.isActive)
     }
 }

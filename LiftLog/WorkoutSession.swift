@@ -13,6 +13,17 @@ enum PaneState: Equatable {
     case resting(WorkoutExercise)
     case exerciseDone(finished: WorkoutExercise, next: WorkoutExercise?)
     case summary
+
+    /// Identity for view transitions: changes when the pane shows something different.
+    var key: String {
+        switch self {
+        case .idle: "idle"
+        case .preSet(let we): "pre-\(we.persistentModelID.hashValue)"
+        case .resting(let we): "rest-\(we.persistentModelID.hashValue)"
+        case .exerciseDone(let d, _): "done-\(d.persistentModelID.hashValue)"
+        case .summary: "summary"
+        }
+    }
 }
 
 /// A manual override, chosen by swiping the right pane. The next tick releases it.
@@ -48,6 +59,8 @@ final class WorkoutSession {
     var contextExpanded = false
     /// The exercise picker is open: a sheet in one column, the right pane when wide.
     var picking = false
+    /// Set when exercises are added, so the log scrolls to them.
+    var reveal: PersistentIdentifier?
 
     @ObservationIgnored let context: ModelContext
     @ObservationIgnored private var restTask: Task<Void, Never>?
@@ -192,6 +205,7 @@ final class WorkoutSession {
             if firstAdded == nil { firstAdded = we }
         }
         try? context.save()
+        reveal = firstAdded?.persistentModelID
         if current == nil || current?.isDone == true, let f = firstAdded {
             current = f
             if !isResting { pane = .preSet(f) }

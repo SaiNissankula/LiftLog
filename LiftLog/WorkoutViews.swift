@@ -81,6 +81,7 @@ struct LogPane: View {
                         ForEach(workout.ordered) { we in
                             ExerciseCard(we: we, isCurrent: session.current === we)
                                 .id(we.persistentModelID)
+                                .transition(.opacity.combined(with: .move(edge: .bottom)))
                         }
                         Button {
                             Feedback.tap()
@@ -99,9 +100,18 @@ struct LogPane: View {
                     .padding(.bottom, 24)
                 }
                 .scrollDismissesKeyboard(.interactively)
+                .animation(.smooth(duration: 0.35), value: workout.ordered.count)
                 .onChange(of: session.current?.persistentModelID) { _, id in
                     guard let id else { return }
-                    withAnimation { proxy.scrollTo(id, anchor: .top) }
+                    withAnimation(.smooth) { proxy.scrollTo(id, anchor: .top) }
+                }
+                .onChange(of: session.reveal) { _, id in
+                    guard let id else { return }
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(350))
+                        withAnimation(.smooth) { proxy.scrollTo(id, anchor: .top) }
+                        session.reveal = nil
+                    }
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -302,6 +312,7 @@ struct SetRow: View {
         }
         .padding(.vertical, 3)
         .background(set.isCompleted ? Color.liftGreen.opacity(0.18) : .clear, in: .rect(cornerRadius: 8))
+        .animation(.snappy(duration: 0.25), value: set.isCompleted)
         .overlay(alignment: .topLeading) {
             if !(set.records ?? []).isEmpty {
                 Image(systemName: "trophy.fill")
@@ -393,6 +404,7 @@ struct SetRow: View {
         } label: {
             Image(systemName: "checkmark")
                 .font(.headline.weight(.bold))
+                .symbolEffect(.bounce, value: set.isCompleted)
                 .frame(minWidth: SetColumns.tick, maxWidth: 70, minHeight: 34, maxHeight: 34)
                 .background(set.isCompleted ? Color.liftGreen : Color(.tertiarySystemFill), in: .rect(cornerRadius: 8))
                 .foregroundStyle(set.isCompleted ? .black : .secondary)
