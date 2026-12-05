@@ -663,6 +663,7 @@ struct SessionDashboard: View {
                 muscles(p.muscles)
             }
             .animation(.smooth, value: p.done)
+            .onAppear { NowPlaying.shared.start() }
         }
     }
 

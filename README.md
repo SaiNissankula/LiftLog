@@ -58,6 +58,7 @@ You can swipe to pin a view (plate loader, last session, trend), and the next ti
 - On a regular iPhone, the closed layout is the whole app: one column with the context strip on top.
 - iCloud sync in App Store builds. Workouts save to Apple Health from the watch, or from the phone if there's no watch.
 - Per-exercise history with best lifts and an e1RM chart. Save any past workout as a routine.
+- Apple Music controls in the dashboard: artwork, title, and big previous / play-pause / next buttons. iOS doesn't let apps see or control Spotify or YouTube, so only Apple Music is covered.
 - RPE on every set, used in an RPE-adjusted e1RM (Epley plus reps in reserve).
 - Warmup, drop and failure set types. Warmups never count toward PRs or volume.
 - Supersets that alternate exercises and only start rest after the round.

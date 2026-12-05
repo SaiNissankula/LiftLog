@@ -42,8 +42,13 @@ struct WorkoutView: View {
                             // Top: the whole workout. Bottom: whatever this moment needs.
                             VStack(spacing: 0) {
                                 ScrollView {
-                                    SessionDashboard()
-                                        .padding(20)
+                                    // With music playing, the dashboard tightens so both fit in 40%.
+                                    VStack(spacing: 10) {
+                                        SessionDashboard(compact: NowPlaying.shared.hasTrack)
+                                        MusicCard()
+                                    }
+                                    .padding(.horizontal, 20)
+                                    .padding(.vertical, 14)
                                 }
                                 .scrollBounceBehavior(.basedOnSize)
                                 .frame(height: geo.size.height * dashboardShare)
@@ -580,8 +585,11 @@ struct ContextOverlay: View {
     var body: some View {
         VStack(spacing: 0) {
             if session.pane != .summary {
-                SessionDashboard(compact: true)
-                    .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
+                VStack(spacing: 10) {
+                    SessionDashboard(compact: true)
+                    MusicCard(compact: true)
+                }
+                .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
                 Divider()
             }
             ContextPane(wide: false)
