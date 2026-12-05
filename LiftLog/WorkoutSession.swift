@@ -32,9 +32,9 @@ enum PanePin: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .plates: "Plate loader"
-        case .lastSession: "Last session"
-        case .trend: "e1RM trend"
+        case .plates: "Plates"
+        case .lastSession: "Last time"
+        case .trend: "Trend"
         }
     }
 }

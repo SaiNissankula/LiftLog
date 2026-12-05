@@ -62,23 +62,31 @@ struct ContextPane: View {
         session.pin = all[n]
     }
 
+    /// Big pill buttons, inset from the bottom edge: easy to hit mid-set.
     private var pinDots: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             ForEach(Array(([nil] + PanePin.allCases.map { Optional($0) }).enumerated()), id: \.offset) { _, p in
+                let on = session.pin == p
                 Button {
                     Feedback.select()
                     session.pin = p
                 } label: {
                     Text(p?.title ?? "Auto")
-                        .font(.caption2.weight(session.pin == p ? .bold : .regular))
-                        .padding(.horizontal, 8).padding(.vertical, 4)
-                        .background(session.pin == p ? Color.liftGreen.opacity(0.25) : .clear, in: .capsule)
+                        .font(.subheadline.weight(on ? .bold : .medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .padding(.horizontal, 8)
+                        .frame(maxWidth: .infinity, minHeight: 48)
+                        .background(on ? Color.liftGreen.opacity(0.3) : Color.primary.opacity(0.06), in: .capsule)
+                        .contentShape(.capsule)
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(session.pin == p ? .primary : .secondary)
+                .foregroundStyle(on ? .primary : .secondary)
             }
         }
-        .padding(.vertical, 8)
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 20)
     }
 
     /// The exercise the pane is about: the pane's own, else the current one.
@@ -123,12 +131,15 @@ struct RestHeader: View {
                 Text(timerInterval: start...end, countsDown: true)
                     .font(.title3.weight(.bold).monospacedDigit())
                 Spacer()
-                Button("−15") { session.adjustRest(by: -15) }
-                Button("+15") { session.adjustRest(by: 15) }
-                Button("Skip") { session.skipRest() }
+                HStack(spacing: 8) {
+                    Button("−15") { session.adjustRest(by: -15) }
+                    Button("+15") { session.adjustRest(by: 15) }
+                    Button("Skip") { session.skipRest() }
+                }
+                .lineLimit(1)
+                .fixedSize()
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
+            .buttonStyle(GymButtonStyle(height: 44))
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             .background(Color.liftGreen.opacity(0.12))
@@ -156,7 +167,7 @@ struct RestingView: View {
                             Button("+15s") { session.adjustRest(by: 15) }
                             Button("Skip") { session.skipRest() }
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(GymButtonStyle())
                         .lineLimit(1)
                         .fixedSize()
                     }
@@ -216,8 +227,7 @@ struct RestingView: View {
                     Button("+15s") { session.adjustRest(by: 15) }
                     Button("Skip") { session.skipRest() }
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
+                .buttonStyle(GymButtonStyle())
             } else {
                 Text("Rest done").font(.title.bold())
             }
@@ -310,7 +320,7 @@ struct LastSessionCard: View {
                         if let r = s.rpe { Text("@\(RPE.format(r))").font(.subheadline).foregroundStyle(.secondary) }
                         Spacer(minLength: 4)
                         if s.kind.counts {
-                            Text("\(Units.format(s.e1RM.rounded()))")
+                            Text("e1RM \(Units.format(s.e1RM.rounded()))")
                                 .font(.caption.monospacedDigit())
                                 .foregroundStyle(.secondary)
                         }
@@ -423,7 +433,7 @@ struct ExerciseDoneView: View {
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                             Button("Add warmup sets") { session.addWarmups(to: next) }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(GymButtonStyle())
                         }
                     }
                     Button {
@@ -431,7 +441,7 @@ struct ExerciseDoneView: View {
                     } label: {
                         Text("Start \(next.name)").frame(maxWidth: .infinity).padding(.vertical, 6)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(GymButtonStyle(prominent: true))
                 }
             } else {
                 Text("That's every exercise.").font(.title3)
@@ -440,7 +450,7 @@ struct ExerciseDoneView: View {
                 } label: {
                     Text("Finish workout").frame(maxWidth: .infinity).padding(.vertical, 6)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(GymButtonStyle(prominent: true))
             }
             TrendCard(exercise: done.exercise, highlight: done.workout)
         }
@@ -525,9 +535,9 @@ struct SummaryView: View {
                     } label: {
                         Text("Save workout").frame(maxWidth: .infinity).padding(.vertical, 8)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(GymButtonStyle(prominent: true))
                     Button("Keep training") { session.keepTraining() }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(GymButtonStyle())
                     Button("Discard", role: .destructive) { confirmDiscard = true }
                         .font(.footnote)
                 }
@@ -758,5 +768,26 @@ struct ProgressRing: View {
         }
         .frame(width: size, height: size)
         .animation(.smooth, value: fraction)
+    }
+}
+
+
+/// Gym-sized buttons: at least 52pt tall, a capsule you can hit with sweaty hands,
+/// and a quick press-down so the tap registers visually.
+struct GymButtonStyle: ButtonStyle {
+    var prominent = false
+    var height: CGFloat = 52
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .padding(.horizontal, 18)
+            .frame(minHeight: height)
+            .foregroundStyle(prominent ? Color.black : Color.liftGreen)
+            .background(prominent ? Color.liftGreen : Color.liftGreen.opacity(0.18), in: .capsule)
+            .contentShape(.capsule)
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .animation(.snappy(duration: 0.15), value: configuration.isPressed)
     }
 }
