@@ -115,6 +115,15 @@ nonisolated enum PlateInventory {
     }
 }
 
+/// Pin-loaded weight stacks: which plate the pin goes in, and what's left for an add-on.
+nonisolated enum WeightStack {
+    static func pin(weight: Double, step: Double) -> (plate: Int, extra: Double) {
+        guard step > 0 else { return (1, 0) }
+        let plate = max(1, Int((weight / step + 0.0001).rounded(.down)))
+        return (plate, max(0, weight - Double(plate) * step))
+    }
+}
+
 extension TimeInterval {
     var clock: String {
         let t = Int(self.rounded())

@@ -26,6 +26,13 @@
 			remoteGlobalIDString = A10000000000000000540003;
 			remoteInfo = LiftLogWatch;
 		};
+		A10000000000000000430003 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000500001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000540001;
+			remoteInfo = LiftLog;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -61,6 +68,7 @@
 		A10000000000000000460005 /* LiftLogWatch-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "LiftLogWatch-Info.plist"; sourceTree = "<group>"; };
 		A10000000000000000460006 /* LiftLogWatch.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = LiftLogWatch.entitlements; sourceTree = "<group>"; };
 		A10000000000000000460007 /* LiftLog.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = LiftLog.entitlements; sourceTree = "<group>"; };
+		A10000000000000000460008 /* LiftLogTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LiftLogTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -89,6 +97,11 @@
 			path = LiftLogWatch;
 			sourceTree = "<group>";
 		};
+		A10000000000000000530006 /* LiftLogTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = LiftLogTests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -113,6 +126,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000480004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -125,6 +145,7 @@
 				A10000000000000000530004 /* WatchShared */,
 				A10000000000000000530005 /* LiftLogWatch */,
 				A10000000000000000470003 /* Config */,
+				A10000000000000000530006 /* LiftLogTests */,
 				A10000000000000000470002 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -135,6 +156,7 @@
 				A10000000000000000460001 /* LiftLog.app */,
 				A10000000000000000460002 /* LiftLogWidgets.appex */,
 				A10000000000000000460004 /* LiftLogWatch.app */,
+				A10000000000000000460008 /* LiftLogTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -221,6 +243,27 @@
 			productReference = A10000000000000000460004 /* LiftLogWatch.app */;
 			productType = "com.apple.product-type.application";
 		};
+		A10000000000000000540004 /* LiftLogTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A100000000000000004C0005 /* Build configuration list for PBXNativeTarget "LiftLogTests" */;
+			buildPhases = (
+				A10000000000000000520007 /* Sources */,
+				A10000000000000000480004 /* Frameworks */,
+				A10000000000000000520008 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A10000000000000000440003 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000530006 /* LiftLogTests */,
+			);
+			name = LiftLogTests;
+			productName = LiftLogTests;
+			productReference = A10000000000000000460008 /* LiftLogTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -239,6 +282,10 @@
 					};
 					A10000000000000000540003 = {
 						CreatedOnToolsVersion = 27.2;
+					};
+					A10000000000000000540004 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = A10000000000000000540001;
 					};
 				};
 			};
@@ -259,6 +306,7 @@
 				A10000000000000000540001 /* LiftLog */,
 				A10000000000000000540002 /* LiftLogWidgets */,
 				A10000000000000000540003 /* LiftLogWatch */,
+				A10000000000000000540004 /* LiftLogTests */,
 			);
 		};
 /* End PBXProject section */
@@ -279,6 +327,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A10000000000000000520006 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000520008 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -309,6 +364,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000520007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -321,6 +383,11 @@
 			isa = PBXTargetDependency;
 			target = A10000000000000000540003 /* LiftLogWatch */;
 			targetProxy = A10000000000000000430002 /* PBXContainerItemProxy */;
+		};
+		A10000000000000000440003 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000540001 /* LiftLog */;
+			targetProxy = A10000000000000000430003 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -389,8 +456,8 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = LiftLog;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_NSAppleMusicUsageDescription = "LiftLog shows what Apple Music is playing and lets you skip or pause without leaving your workout.";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
+				INFOPLIST_KEY_NSAppleMusicUsageDescription = "LiftLog shows what Apple Music is playing and lets you skip or pause without leaving your workout.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "LiftLog reads heart rate from your Apple Watch workout to show it during sets.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "LiftLog saves your strength workouts to Health.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
@@ -426,8 +493,8 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = LiftLog;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_NSAppleMusicUsageDescription = "LiftLog shows what Apple Music is playing and lets you skip or pause without leaving your workout.";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
+				INFOPLIST_KEY_NSAppleMusicUsageDescription = "LiftLog shows what Apple Music is playing and lets you skip or pause without leaving your workout.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "LiftLog reads heart rate from your Apple Watch workout to show it during sets.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "LiftLog saves your strength workouts to Health.";
 				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
@@ -573,6 +640,46 @@
 			};
 			name = Release;
 		};
+		A10000000000000000580009 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = YW7H95RZ79;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sainissankula.liftlog.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LiftLog.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LiftLog";
+			};
+			name = Debug;
+		};
+		A1000000000000000058000A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = YW7H95RZ79;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sainissankula.liftlog.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LiftLog.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/LiftLog";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -608,6 +715,15 @@
 			buildConfigurations = (
 				A10000000000000000580007 /* Debug */,
 				A10000000000000000580008 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A100000000000000004C0005 /* Build configuration list for PBXNativeTarget "LiftLogTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A10000000000000000580009 /* Debug */,
+				A1000000000000000058000A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

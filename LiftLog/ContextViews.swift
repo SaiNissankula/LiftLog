@@ -387,8 +387,8 @@ struct StackCard: View {
     private var weight: Double { we.nextOpenSet?.weight ?? we.orderedSets.last?.weight ?? 0 }
     private var step: Double { exercise.stackIncrement }
     /// Plate the pin goes in, counted from the top (1 = lightest).
-    private var pinPlate: Int { max(1, Int((weight / step).rounded(.down))) }
-    private var extra: Double { weight - Double(pinPlate) * step }
+    private var pinPlate: Int { WeightStack.pin(weight: weight, step: step).plate }
+    private var extra: Double { WeightStack.pin(weight: weight, step: step).extra }
 
     var body: some View {
         let shown = big ? 14 : 9
