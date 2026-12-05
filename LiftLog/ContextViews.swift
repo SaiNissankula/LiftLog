@@ -127,7 +127,7 @@ struct RestHeader: View {
     var body: some View {
         if let start = session.restStartedAt, let end = session.restEndsAt {
             HStack {
-                Text("REST").font(.caption.weight(.heavy)).foregroundStyle(Color.liftGreen)
+                Text(session.restTitle).font(.caption.weight(.heavy)).foregroundStyle(session.restTint)
                 Text(timerInterval: start...end, countsDown: true)
                     .font(.title3.weight(.bold).monospacedDigit())
                 Spacer()
@@ -142,7 +142,7 @@ struct RestHeader: View {
             .buttonStyle(GymButtonStyle(height: 44))
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
-            .background(Color.liftGreen.opacity(0.12))
+            .background(session.restTint.opacity(0.12))
         }
     }
 }
@@ -159,7 +159,10 @@ struct RestingView: View {
         if split, let start = session.restStartedAt, let end = session.restEndsAt {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(alignment: .center, spacing: 16) {
-                    ring(start, end, font: 44).frame(width: 150, height: 150)
+                    VStack(spacing: 6) {
+                        ring(start, end, font: 44).frame(width: 150, height: 150)
+                        if session.sideRest { switchLabel }
+                    }
                     VStack(alignment: .leading, spacing: 12) {
                         if let s = we.nextOpenSet { NextSetSummary(we: we, set: s, big: false) }
                         HStack(spacing: 8) {
@@ -179,6 +182,12 @@ struct RestingView: View {
         }
     }
 
+    private var switchLabel: some View {
+        Label("Switch sides", systemImage: "arrow.left.arrow.right")
+            .font(.headline)
+            .foregroundStyle(.orange)
+    }
+
     private func ring(_ start: Date, _ end: Date, font: CGFloat) -> some View {
         ZStack {
             TimelineView(.animation(minimumInterval: 0.25)) { ctx in
@@ -186,10 +195,10 @@ struct RestingView: View {
                 let left = max(0, end.timeIntervalSince(ctx.date))
                 Circle()
                     .trim(from: 0, to: total > 0 ? left / total : 0)
-                    .stroke(Color.liftGreen, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                    .stroke(session.restTint, style: StrokeStyle(lineWidth: 10, lineCap: .round))
                     .rotationEffect(.degrees(-90))
             }
-            Circle().stroke(Color.liftGreen.opacity(0.15), lineWidth: 10)
+            Circle().stroke(session.restTint.opacity(0.15), lineWidth: 10)
             Text(timerInterval: start...end, countsDown: true)
                 .font(.system(size: font, weight: .bold, design: .rounded))
                 .monospacedDigit()
@@ -207,10 +216,10 @@ struct RestingView: View {
                         let left = max(0, end.timeIntervalSince(ctx.date))
                         Circle()
                             .trim(from: 0, to: total > 0 ? left / total : 0)
-                            .stroke(Color.liftGreen, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                            .stroke(session.restTint, style: StrokeStyle(lineWidth: 10, lineCap: .round))
                             .rotationEffect(.degrees(-90))
                     }
-                    Circle().stroke(Color.liftGreen.opacity(0.15), lineWidth: 10)
+                    Circle().stroke(session.restTint.opacity(0.15), lineWidth: 10)
                     Text(timerInterval: start...end, countsDown: true)
                         .font(.system(size: wide ? 88 : 64, weight: .bold, design: .rounded))
                         .monospacedDigit()
@@ -219,6 +228,7 @@ struct RestingView: View {
                 }
                 .frame(maxWidth: wide ? 320 : 240)
                 .frame(maxWidth: .infinity)
+                if session.sideRest { switchLabel }
 
                 HStack(spacing: 12) {
                     Button("−15s") { session.adjustRest(by: -15) }

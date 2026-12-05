@@ -65,6 +65,8 @@ final class Exercise {
     var singleBell: Bool = false
     /// One side at a time (Bulgarian split squat, single-arm press): sets are logged as left + right.
     var unilateral: Bool = false
+    /// Short rest between the left and right side. 0 goes straight to the other side.
+    var sideRestSeconds: Int = 20
     var trackingRaw: String = Tracking.reps.rawValue
     var defaultRestSeconds: Int = 120
     var notes: String = ""

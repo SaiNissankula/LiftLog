@@ -128,6 +128,7 @@ extension WorkoutSession {
         if isResting {
             st.restStartedAt = restStartedAt
             st.restEndsAt = restEndsAt
+            st.restLabel = sideRest ? "Switch sides" : nil
         }
         return st
     }

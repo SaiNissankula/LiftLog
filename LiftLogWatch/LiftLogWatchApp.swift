@@ -162,6 +162,7 @@ struct RestRemote: View {
     let start: Date
     let end: Date
     let state: WatchState
+    private var tint: Color { state.restLabel == nil ? .liftGreen : .orange }
 
     var body: some View {
         VStack(spacing: 6) {
@@ -170,18 +171,18 @@ struct RestRemote: View {
                     let total = max(end.timeIntervalSince(start), 1)
                     let left = max(end.timeIntervalSince(ctx.date), 0)
                     ZStack {
-                        Circle().stroke(Color.liftGreen.opacity(0.2), lineWidth: 8)
+                        Circle().stroke(tint.opacity(0.2), lineWidth: 8)
                         Circle()
                             .trim(from: 0, to: left / total)
-                            .stroke(Color.liftGreen, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                            .stroke(tint, style: StrokeStyle(lineWidth: 8, lineCap: .round))
                             .rotationEffect(.degrees(-90))
                             .animation(.linear(duration: 0.5), value: left)
                     }
                 }
                 VStack(spacing: 0) {
-                    Text("REST")
+                    Text(state.restLabel == nil ? "REST" : "SWITCH")
                         .font(.caption2.weight(.heavy))
-                        .foregroundStyle(Color.liftGreen)
+                        .foregroundStyle(tint)
                     Text(timerInterval: start...end, countsDown: true)
                         .font(.title.weight(.bold).monospacedDigit())
                         .multilineTextAlignment(.center)

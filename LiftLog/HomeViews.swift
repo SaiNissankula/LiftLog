@@ -549,6 +549,11 @@ struct ExerciseEditor: View {
                             value: $exercise.barWeight, in: 0...200, step: Units.current.smallestJump)
                 }
                 Toggle("Log left and right separately", isOn: $exercise.unilateral)
+                if exercise.unilateral {
+                    Stepper(exercise.sideRestSeconds == 0 ? "Between sides: no rest"
+                                : "Between sides \(TimeInterval(exercise.sideRestSeconds).clock)",
+                            value: $exercise.sideRestSeconds, in: 0...180, step: 5)
+                }
                 Picker("Log", selection: Binding(get: { exercise.tracking }, set: { exercise.tracking = $0 })) {
                     Text("Weight × reps").tag(Tracking.reps)
                     Text("Weight × distance").tag(Tracking.distance)

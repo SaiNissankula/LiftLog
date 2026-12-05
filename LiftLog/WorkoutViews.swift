@@ -567,7 +567,7 @@ struct ContextStrip: View {
     @ViewBuilder private var content: some View {
         if let start = session.restStartedAt, let end = session.restEndsAt {
             HStack(spacing: 10) {
-                Text("REST").font(.caption.weight(.heavy)).foregroundStyle(Color.liftGreen)
+                Text(session.restTitle).font(.caption.weight(.heavy)).foregroundStyle(session.restTint)
                 Text(timerInterval: start...end, countsDown: true)
                     .font(.title2.weight(.bold).monospacedDigit())
                 if let we = session.current, let s = we.nextOpenSet {

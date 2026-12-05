@@ -53,6 +53,10 @@ final class WorkoutSession {
     var current: WorkoutExercise?
     private(set) var restEndsAt: Date?
     private(set) var restStartedAt: Date?
+    /// The running rest is the short one between left and right, not a full rest.
+    private(set) var sideRest = false
+    var restTint: Color { sideRest ? .orange : .liftGreen }
+    var restTitle: String { sideRest ? "SWITCH SIDES" : "REST" }
     var pin: PanePin?
     var prBanner: PRBanner?
     /// Closed / tall layout: the full context view is slid over the log.
@@ -171,6 +175,7 @@ final class WorkoutSession {
            let start = UserDefaults.standard.object(forKey: "restStartedAt") as? Date {
             restStartedAt = start
             restEndsAt = end
+            sideRest = UserDefaults.standard.bool(forKey: "sideRest")
             if let c = current { pane = .resting(c) }
             scheduleRestEnd()
             activity = Activity<RestActivityAttributes>.activities.first
@@ -337,10 +342,17 @@ final class WorkoutSession {
             try? context.save()
         }
 
-        // Left side done: go straight to the right, no rest between sides.
+        // Left side done: a short switch-sides rest (if set), then the right.
         if set.side == .left, let right = we.partner(of: set), !right.isCompleted {
             current = we
-            pane = .preSet(we)
+            let secs = we.exercise?.sideRestSeconds ?? 0
+            if secs > 0 {
+                startRest(seconds: secs, for: we, side: true)
+                pane = .resting(we)
+            } else {
+                stopRest()
+                pane = .preSet(we)
+            }
             return
         }
 
@@ -460,8 +472,9 @@ final class WorkoutSession {
 
     // MARK: - Rest timer
 
-    private func startRest(seconds: Int, for next: WorkoutExercise) {
+    private func startRest(seconds: Int, for next: WorkoutExercise, side: Bool = false) {
         guard seconds > 0 else { return }
+        sideRest = side
         restStartedAt = Date()
         restEndsAt = Date().addingTimeInterval(TimeInterval(seconds))
         persistRest()
@@ -519,6 +532,7 @@ final class WorkoutSession {
         restTask = nil
         restEndsAt = nil
         restStartedAt = nil
+        sideRest = false
         persistRest()
         UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["rest"])
         endActivity()
@@ -527,6 +541,7 @@ final class WorkoutSession {
     private func persistRest() {
         UserDefaults.standard.set(restEndsAt, forKey: "restEndsAt")
         UserDefaults.standard.set(restStartedAt, forKey: "restStartedAt")
+        UserDefaults.standard.set(sideRest, forKey: "sideRest")
     }
 
     private func nextLabels(for we: WorkoutExercise) -> (String, String) {

@@ -17,6 +17,8 @@ nonisolated struct WatchState: Codable, Equatable, Sendable {
     var hasSet = false
     var restStartedAt: Date?
     var restEndsAt: Date?
+    /// "Switch sides" for the short rest between left and right.
+    var restLabel: String?
     var doneSets = 0
     var totalSets = 0
 
