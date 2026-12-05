@@ -1,0 +1,130 @@
+import Foundation
+import HealthKit
+import WatchConnectivity
+
+/// Keeps the watch in step with the workout on the phone, and runs the watch's commands.
+final class PhoneSync: NSObject, WCSessionDelegate {
+    static let shared = PhoneSync()
+
+    /// Runs a command from the watch. Set by the app once the workout session exists.
+    var onCommand: ((WatchCommand) -> Void)?
+    private var last: WatchState?
+    private let health = HKHealthStore()
+
+    func activate() {
+        guard WCSession.isSupported() else { return }
+        WCSession.default.delegate = self
+        WCSession.default.activate()
+    }
+
+    func push(_ state: WatchState) {
+        let wasActive = last?.active ?? false
+        last = state
+        if state.active && !wasActive { launchWatchApp() }
+        let s = WCSession.default
+        guard WCSession.isSupported(), s.activationState == .activated, s.isPaired, s.isWatchAppInstalled else { return }
+        try? s.updateApplicationContext(state.encoded())
+        if s.isReachable {
+            s.sendMessage(state.encoded(), replyHandler: nil, errorHandler: nil)
+        }
+    }
+
+    /// Opens LiftLog on the watch with a strength workout, so heart rate starts without touching it.
+    private func launchWatchApp() {
+        guard HKHealthStore.isHealthDataAvailable(), WCSession.default.isWatchAppInstalled else { return }
+        let config = HKWorkoutConfiguration()
+        config.activityType = .traditionalStrengthTraining
+        config.locationType = .indoor
+        health.startWatchApp(with: config) { _, _ in }
+    }
+
+    // MARK: WCSessionDelegate
+
+    nonisolated func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {
+        Task { @MainActor in
+            if let last = self.last { self.push(last) }
+        }
+    }
+
+    nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
+
+    nonisolated func sessionDidDeactivate(_ session: WCSession) {
+        WCSession.default.activate()
+    }
+
+    nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
+        let reachable = session.isReachable
+        Task { @MainActor in
+            if let last = self.last, reachable { self.push(last) }
+        }
+    }
+
+    nonisolated func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        handle(message)
+    }
+
+    nonisolated func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
+        handle(userInfo)
+    }
+
+    nonisolated private func handle(_ dict: [String: Any]) {
+        guard let cmd = WatchCommand.decode(dict) else {
+            // The watch asking for the current state when it opens.
+            if dict["hello"] != nil {
+                Task { @MainActor in if let last = self.last { self.push(last) } }
+            }
+            return
+        }
+        Task { @MainActor in self.onCommand?(cmd) }
+    }
+}
+
+extension WorkoutSession {
+    /// Everything the watch needs, recomputed whenever the workout changes.
+    var watchState: WatchState {
+        guard let w = workout else { return WatchState() }
+        var st = WatchState()
+        st.active = true
+        st.workoutName = w.name
+        st.startedAt = w.startedAt
+        st.unit = Units.symbol
+        let all = w.ordered.flatMap(\.orderedSets).filter { $0.kind != .warmup }
+        st.totalSets = all.count
+        st.doneSets = all.filter(\.isCompleted).count
+        if let s = tickTarget, let we = s.workoutExercise {
+            st.hasSet = true
+            st.exercise = we.name
+            if let n = we.workingNumber(of: s) {
+                let total = we.orderedSets.filter { $0.kind != .warmup }.count
+                st.setTitle = "Set \(n) of \(total)"
+            } else {
+                st.setTitle = "Warmup"
+            }
+            st.weight = s.weight
+            st.reps = s.reps
+        }
+        if isResting {
+            st.restStartedAt = restStartedAt
+            st.restEndsAt = restEndsAt
+        }
+        return st
+    }
+
+    func handle(_ cmd: WatchCommand) {
+        switch cmd {
+        case .tick:
+            if let s = tickTarget { tick(s) }
+        case .skipRest:
+            skipRest()
+        case .adjustRest(let secs):
+            adjustRest(by: secs)
+        case .adjustReps(let d):
+            if let s = tickTarget { s.reps = max(0, s.reps + d); try? context.save() }
+        case .adjustWeight(let d):
+            if let s = tickTarget {
+                s.weight = max(0, s.weight + Double(d) * Units.current.smallestJump)
+                try? context.save()
+            }
+        }
+    }
+}

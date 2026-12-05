@@ -23,6 +23,8 @@ struct LiftLogApp: App {
         #if DEBUG
         DemoData.loadIfRequested(container.mainContext, session: session)
         #endif
+        PhoneSync.shared.onCommand = { [weak session] in session?.handle($0) }
+        PhoneSync.shared.activate()
         _session = State(initialValue: session)
     }
 
@@ -66,5 +68,6 @@ struct RootView: View {
             }
         }
         .animation(.smooth(duration: 0.4), value: session.isActive)
+        .onChange(of: session.watchState, initial: true) { _, st in PhoneSync.shared.push(st) }
     }
 }

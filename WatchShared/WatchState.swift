@@ -1,0 +1,55 @@
+import Foundation
+
+/// What the watch shows. The phone owns the workout; the watch is a remote for it.
+nonisolated struct WatchState: Codable, Equatable, Sendable {
+    var active = false
+    var workoutName = ""
+    var startedAt: Date?
+    /// Exercise of the set the Tick button will log.
+    var exercise = ""
+    /// "Set 2 of 4", "Warmup", or "" when every set is done.
+    var setTitle = ""
+    var weight: Double = 0
+    var reps = 0
+    var unit = "lb"
+    var hasSet = false
+    var restStartedAt: Date?
+    var restEndsAt: Date?
+    var doneSets = 0
+    var totalSets = 0
+
+    var isResting: Bool { (restEndsAt ?? .distantPast) > Date() }
+
+    var weightText: String {
+        weight.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(weight)) : String(format: "%.1f", weight)
+    }
+
+    func encoded() -> [String: Any] {
+        guard let data = try? JSONEncoder().encode(self) else { return [:] }
+        return ["state": data]
+    }
+
+    static func decode(_ dict: [String: Any]) -> WatchState? {
+        guard let data = dict["state"] as? Data else { return nil }
+        return try? JSONDecoder().decode(WatchState.self, from: data)
+    }
+}
+
+/// Commands the watch sends back.
+nonisolated enum WatchCommand: Codable, Sendable {
+    case tick
+    case skipRest
+    case adjustRest(Int)
+    case adjustReps(Int)
+    case adjustWeight(Int)
+
+    func encoded() -> [String: Any] {
+        guard let data = try? JSONEncoder().encode(self) else { return [:] }
+        return ["command": data]
+    }
+
+    static func decode(_ dict: [String: Any]) -> WatchCommand? {
+        guard let data = dict["command"] as? Data else { return nil }
+        return try? JSONDecoder().decode(WatchCommand.self, from: data)
+    }
+}
