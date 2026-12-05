@@ -12,11 +12,34 @@ A strength-training logger built for a foldable phone. When the phone is open, t
   <img src="docs/screenshots/watch-rest.png" width="150" alt="Watch: rest countdown">
 </p>
 
-## Why I built this
+## Why I built this: SDE → PM → FDE
 
-I'm a product manager and I lift regularly. I've logged workouts in both Strong and Hevy. When I moved to an iPhone Duo, which unfolds into a small tablet, the gaps in both apps went from minor annoyances to friction on every set.
+I started as a software engineer, moved into product management, and I'm now heading toward forward deployed engineering. This project is my test run for that move.
 
-This project was a chance to work like I would on any product: start from my own journey through a session, write down where it breaks, decide what's worth fixing, cut hard, and ship something I actually use. I set the product direction and made every call, and I built it with Claude Code as my engineering partner. The plan, the pain points and the scope cuts below are mine. Most of the Swift was written by Claude under my direction.
+What I've learned across both roles is where I do my best work: close to the people using the thing, where the real pain points show up. Specs and roadmaps tell you what people say they want. Standing next to someone as they use the product tells you where it actually breaks. A forward deployed engineer works in that second place, embedded with the user, finding the friction and shipping the fix while the context is still fresh. That's the job I want.
+
+So I picked a problem I live every week. I lift, I've logged in both Strong and Hevy, and when I moved to an iPhone Duo, which unfolds into a small tablet, the gaps in both apps went from minor annoyances to friction on every set. I was the user, on the gym floor, with the pain right in front of me.
+
+I worked on it the way I'd want to work as an FDE:
+
+- **Find the pain where it happens.** I mapped my own session moment by moment and wrote down exactly where each app broke (below).
+- **Decide fast, cut hard.** I made every product call and kept a written list of what I cut and why.
+- **Close the loop in hours, not sprints.** Much of v1 came from notes I took between sets and shipped the same day (see [Built from the gym floor](#built-from-the-gym-floor)).
+
+I built it with Claude Code as my engineering partner. The problem framing, pain points, decisions and scope cuts are mine, and my engineering background let me direct and review the build. Most of the Swift was written by Claude under my direction. Being able to go from "this is annoying mid-set" to a working fix that quickly is the FDE skill set I'm trying to show here.
+
+## Built from the gym floor
+
+These all came from real sessions. I noticed each one mid-workout, sent a note, and had a fix built and tested before my next session:
+
+| What I hit at the gym | What changed |
+|---|---|
+| The right-pane buttons were hard to hit with sweaty hands | Every button on that pane became a big, gym-sized target |
+| Taps felt a beat late, and the click sound lagged | Haptics and sound now fire the instant you touch; saving waits until after |
+| A plate loader makes no sense for dumbbells | Dumbbells and kettlebells show the bells to grab, as a pair or a single |
+| Cable and machine work had nothing useful | A weight stack with the pin at your weight |
+| Farmer's carries don't have reps | Carries log weight × distance, with heaviest and longest PRs |
+| Bulgarian split squats need left and right logged separately | Left and right rows under one set number, with a short "switch sides" timer between them |
 
 ## The user journey and where it breaks
 
@@ -149,7 +172,7 @@ So the honest version of the thesis: AI makes the *product* cheap, which shifts 
 
 ## Status
 
-I use it for my own training on an iPhone Duo with an Apple Watch. It isn't on the App Store yet. "LiftLog" is already taken there, so the store name will change.
+I use it for my own training on an iPhone Duo with an Apple Watch, and it keeps changing based on what I hit at the gym. It isn't on the App Store yet. "LiftLog" is already taken there, so the store name will change.
 
 <p>
   <img src="docs/appstore/log.png" width="180" alt="Regular iPhone: the workout log">
