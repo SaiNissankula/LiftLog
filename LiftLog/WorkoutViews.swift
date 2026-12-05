@@ -8,6 +8,8 @@ import SwiftUI
 struct WorkoutView: View {
     @Environment(WorkoutSession.self) private var session
     @Environment(\.horizontalSizeClass) private var hSize
+    /// Share of the right pane's height given to the dashboard.
+    @AppStorage("dashboardShare") private var dashboardShare = 0.4
 
     var body: some View {
         GeometryReader { geo in
@@ -34,8 +36,21 @@ struct WorkoutView: View {
                         if session.picking {
                             ExercisePicker(onClose: { session.picking = false }) { session.add(exercises: $0) }
                                 .transition(.move(edge: .trailing).combined(with: .opacity))
-                        } else {
+                        } else if session.pane == .summary {
                             ContextPane(wide: true)
+                        } else {
+                            // Top: the whole workout. Bottom: whatever this moment needs.
+                            VStack(spacing: 0) {
+                                ScrollView {
+                                    SessionDashboard()
+                                        .padding(20)
+                                }
+                                .scrollBounceBehavior(.basedOnSize)
+                                .frame(height: geo.size.height * dashboardShare)
+                                Divider()
+                                ContextPane(wide: true, big: false)
+                            }
+                            .transition(.opacity)
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -480,6 +495,16 @@ struct ContextStrip: View {
             HStack(spacing: 12) {
                 content
                 Spacer(minLength: 4)
+                if let w = session.workout {
+                    let p = WorkoutProgress(w)
+                    VStack(alignment: .trailing, spacing: 0) {
+                        Text("\(p.done)/\(p.planned) sets").font(.caption.weight(.semibold).monospacedDigit())
+                            .contentTransition(.numericText())
+                        Text(timerInterval: w.startedAt...Date.distantFuture, countsDown: false)
+                            .font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                    .fixedSize()
+                }
                 Image(systemName: session.contextExpanded ? "chevron.up" : "chevron.down")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(.secondary)
@@ -488,6 +513,7 @@ struct ContextStrip: View {
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity)
             .background(Color(.secondarySystemBackground))
+            .overlay(alignment: .bottom) { progressLine }
         }
         .buttonStyle(.plain)
         .overlay(alignment: .bottom) {
@@ -496,6 +522,18 @@ struct ContextStrip: View {
             }
         }
         .zIndex(1)
+    }
+
+    /// Whole-workout progress along the strip's bottom edge.
+    @ViewBuilder private var progressLine: some View {
+        if let w = session.workout {
+            let f = WorkoutProgress(w).fraction
+            GeometryReader { g in
+                Rectangle().fill(Color.liftGreen).frame(width: g.size.width * f)
+                    .animation(.smooth, value: f)
+            }
+            .frame(height: 3)
+        }
     }
 
     @ViewBuilder private var content: some View {
@@ -541,6 +579,11 @@ struct ContextOverlay: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if session.pane != .summary {
+                SessionDashboard(compact: true)
+                    .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
+                Divider()
+            }
             ContextPane(wide: false)
                 .frame(maxHeight: .infinity)
             Button {

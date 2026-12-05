@@ -7,13 +7,16 @@ import SwiftUI
 struct ContextPane: View {
     @Environment(WorkoutSession.self) private var session
     let wide: Bool
+    /// Large type and ring. False when the pane shares its height with the dashboard.
+    var big: Bool? = nil
+    private var roomy: Bool { big ?? wide }
 
     var body: some View {
         VStack(spacing: 0) {
             if showRestHeader { RestHeader() }
             ScrollView {
                 content
-                    .padding(wide ? 24 : 16)
+                    .padding(roomy ? 24 : 16)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .id(contentKey)
                     .transition(.asymmetric(
@@ -99,8 +102,8 @@ struct ContextPane: View {
             case .idle:
                 ContentUnavailableView("No exercise yet", systemImage: "dumbbell",
                                        description: Text("Add an exercise on the left to start."))
-            case .preSet(let we): PreSetView(we: we, wide: wide)
-            case .resting(let we): RestingView(we: we, wide: wide)
+            case .preSet(let we): PreSetView(we: we, wide: roomy)
+            case .resting(let we): RestingView(we: we, wide: roomy, split: wide && !roomy)
             case .exerciseDone(let done, let next): ExerciseDoneView(done: done, next: next)
             case .summary: SummaryView()
             }
@@ -137,8 +140,56 @@ struct RestingView: View {
     @Environment(WorkoutSession.self) private var session
     let we: WorkoutExercise
     let wide: Bool
+    /// Sharing the right pane with the dashboard: ring beside the controls, so the next set
+    /// and plates stay on screen.
+    var split = false
 
     var body: some View {
+        if split, let start = session.restStartedAt, let end = session.restEndsAt {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(alignment: .center, spacing: 16) {
+                    ring(start, end, font: 44).frame(width: 150, height: 150)
+                    VStack(alignment: .leading, spacing: 12) {
+                        if let s = we.nextOpenSet { NextSetSummary(we: we, set: s, big: false) }
+                        HStack(spacing: 8) {
+                            Button("−15s") { session.adjustRest(by: -15) }
+                            Button("+15s") { session.adjustRest(by: 15) }
+                            Button("Skip") { session.skipRest() }
+                        }
+                        .buttonStyle(.bordered)
+                        .lineLimit(1)
+                        .fixedSize()
+                    }
+                }
+                if let ex = we.exercise, ex.usesPlates, we.nextOpenSet != nil {
+                    PlateLoaderCard(we: we, big: false)
+                }
+            }
+        } else {
+            stacked
+        }
+    }
+
+    private func ring(_ start: Date, _ end: Date, font: CGFloat) -> some View {
+        ZStack {
+            TimelineView(.animation(minimumInterval: 0.25)) { ctx in
+                let total = end.timeIntervalSince(start)
+                let left = max(0, end.timeIntervalSince(ctx.date))
+                Circle()
+                    .trim(from: 0, to: total > 0 ? left / total : 0)
+                    .stroke(Color.liftGreen, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+            }
+            Circle().stroke(Color.liftGreen.opacity(0.15), lineWidth: 10)
+            Text(timerInterval: start...end, countsDown: true)
+                .font(.system(size: font, weight: .bold, design: .rounded))
+                .monospacedDigit()
+                .minimumScaleFactor(0.5)
+                .padding(18)
+        }
+    }
+
+    private var stacked: some View {
         VStack(alignment: .center, spacing: wide ? 24 : 16) {
             if let start = session.restStartedAt, let end = session.restEndsAt {
                 ZStack {
@@ -561,4 +612,151 @@ struct PRBannerView: View {
 
 extension String {
     var nilIfEmpty: String? { isEmpty ? nil : self }
+}
+
+// MARK: - Session dashboard
+
+/// The whole workout at a glance: sets done of planned, elapsed time, volume, each exercise's
+/// progress and which muscles have been worked. Top of the right pane when wide; folded into
+/// the strip (and the top of the expanded strip) in one column.
+struct SessionDashboard: View {
+    @Environment(WorkoutSession.self) private var session
+    var compact = false
+
+    struct MuscleRow: Identifiable {
+        let muscle: String
+        var done: Int
+        var planned: Int
+        var id: String { muscle }
+    }
+
+    var body: some View {
+        if let w = session.workout {
+            let p = WorkoutProgress(w)
+            VStack(alignment: .leading, spacing: compact ? 10 : 14) {
+                HStack(alignment: .center, spacing: compact ? 14 : 20) {
+                    ProgressRing(fraction: p.fraction, label: "\(p.done)/\(p.planned)", size: compact ? 54 : 76)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Time").font(.caption).foregroundStyle(.secondary)
+                        Text(timerInterval: w.startedAt...Date.distantFuture, countsDown: false)
+                            .font((compact ? Font.title3 : .title2).bold().monospacedDigit())
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Volume").font(.caption).foregroundStyle(.secondary)
+                        Text("\(Units.format(w.volume.rounded())) \(Units.symbol)")
+                            .font((compact ? Font.title3 : .title2).bold().monospacedDigit())
+                            .contentTransition(.numericText())
+                    }
+                    Spacer(minLength: 0)
+                }
+                if !compact { exerciseTrack(w) }
+                muscles(p.muscles)
+            }
+            .animation(.smooth, value: p.done)
+        }
+    }
+
+    /// One segment per exercise: filled for done sets, outlined for the current one.
+    private func exerciseTrack(_ w: Workout) -> some View {
+        HStack(spacing: 4) {
+            ForEach(w.ordered) { we in
+                let sets = we.orderedSets.filter { $0.kind != .warmup }
+                let done = sets.filter(\.isCompleted).count
+                let isCurrent = we === session.current
+                GeometryReader { g in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.primary.opacity(0.1))
+                        Capsule().fill(Color.liftGreen)
+                            .frame(width: sets.isEmpty ? 0 : g.size.width * CGFloat(done) / CGFloat(sets.count))
+                    }
+                    .overlay(Capsule().stroke(isCurrent ? Color.liftGreen : .clear, lineWidth: 1.5))
+                }
+                .frame(height: 8)
+                .frame(maxWidth: .infinity)
+                .layoutPriority(Double(max(sets.count, 1)))
+                .accessibilityLabel("\(we.name): \(done) of \(sets.count) sets")
+            }
+        }
+    }
+
+    @ViewBuilder private func muscles(_ rows: [MuscleRow]) -> some View {
+        if !rows.isEmpty {
+            let top = rows.prefix(compact ? 3 : 5)
+            let maxSets = max(top.map(\.planned).max() ?? 1, 1)
+            VStack(alignment: .leading, spacing: compact ? 4 : 6) {
+                if !compact { Text("Muscles so far").font(.caption.weight(.heavy)).foregroundStyle(.secondary) }
+                ForEach(top) { r in
+                    HStack(spacing: 8) {
+                        Text(r.muscle).font(.caption).frame(width: 78, alignment: .leading)
+                        GeometryReader { g in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(Color.liftGreen.opacity(0.18))
+                                    .frame(width: g.size.width * CGFloat(r.planned) / CGFloat(maxSets))
+                                Capsule().fill(Color.liftGreen)
+                                    .frame(width: g.size.width * CGFloat(r.done) / CGFloat(maxSets))
+                            }
+                        }
+                        .frame(height: 8)
+                        Text("\(r.done)/\(r.planned)").font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary).frame(width: 36, alignment: .trailing)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Counts for the dashboard and the strip.
+struct WorkoutProgress {
+    var done = 0
+    var planned = 0
+    var muscles: [SessionDashboard.MuscleRow] = []
+    var fraction: Double { planned == 0 ? 0 : Double(done) / Double(planned) }
+
+    init(_ w: Workout) {
+        var byMuscle: [String: SessionDashboard.MuscleRow] = [:]
+        var order: [String] = []
+        for we in w.ordered {
+            let sets = we.orderedSets.filter { $0.kind.counts }
+            let d = sets.filter(\.isCompleted).count
+            done += d
+            planned += sets.count
+            let m = we.exercise?.primaryMuscle ?? "Other"
+            if byMuscle[m] == nil { order.append(m); byMuscle[m] = .init(muscle: m, done: 0, planned: 0) }
+            byMuscle[m]?.done += d
+            byMuscle[m]?.planned += sets.count
+        }
+        // Worked muscles first (most sets), then what's still to come in workout order.
+        muscles = order.compactMap { byMuscle[$0] }
+            .enumerated()
+            .sorted { a, b in
+                if (a.element.done > 0) != (b.element.done > 0) { return a.element.done > 0 }
+                if a.element.done != b.element.done { return a.element.done > b.element.done }
+                return a.offset < b.offset
+            }
+            .map(\.element)
+    }
+}
+
+struct ProgressRing: View {
+    let fraction: Double
+    let label: String
+    var size: CGFloat = 76
+
+    var body: some View {
+        ZStack {
+            Circle().stroke(Color.liftGreen.opacity(0.18), lineWidth: size * 0.1)
+            Circle()
+                .trim(from: 0, to: fraction)
+                .stroke(Color.liftGreen, style: StrokeStyle(lineWidth: size * 0.1, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            VStack(spacing: 0) {
+                Text(label).font(.system(size: size * 0.24, weight: .bold, design: .rounded).monospacedDigit())
+                    .contentTransition(.numericText())
+                Text("sets").font(.system(size: size * 0.14)).foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: size, height: size)
+        .animation(.smooth, value: fraction)
+    }
 }

@@ -34,7 +34,7 @@ I mapped a normal session in five moments: **set up → lift → rest → load t
 
 **1. Two panes when wide, never one stretched layout.** Open and held wide, the screen splits at the fold. The log stays on the left. No control crosses the fold, and every screen follows that rule, including home, history and settings.
 
-**2. The right pane follows the workout on its own.** It's a small state machine rather than a set of tabs:
+**2. The right pane has a fixed top and a live bottom.** The top 40% is the whole workout at a glance: sets done out of planned, elapsed time, volume, a progress bar per exercise, and which muscles you've worked so far against what's planned. Closed, the same numbers sit in the top strip with a thin progress line. The bottom 60% follows the workout on its own. It's a small state machine rather than a set of tabs:
 - Before a set: target weight, last session, and plates per side.
 - Ticking a set starts rest automatically and the pane becomes the timer. The log stays fully editable.
 - When an exercise is done, the pane shows what's next, a warm-up ramp and your e1RM trend.
