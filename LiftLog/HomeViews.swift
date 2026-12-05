@@ -405,7 +405,7 @@ struct WorkoutDetail: View {
             Button {
                 _ = workout.makeRoutine(in: context)
                 Feedback.success()
-                withAnimation(.smooth) { savedRoutine = true }
+                withAnimation(.snappy(duration: 0.22)) { savedRoutine = true }
             } label: {
                 Label(savedRoutine ? "Saved as routine" : "Save as routine",
                       systemImage: savedRoutine ? "checkmark" : "square.and.arrow.down.on.square")
@@ -791,7 +791,7 @@ struct ExercisePicker: View {
                     view.scaleEffect(scale)
                 } keyframes: { _ in
                     SpringKeyframe(1.06, duration: 0.12)
-                    SpringKeyframe(1.0, duration: 0.25)
+                    SpringKeyframe(1.0, duration: 0.18)
                 }
                 .padding(.horizontal, 16)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -801,7 +801,7 @@ struct ExercisePicker: View {
         .padding(.bottom, 10)
         .frame(maxWidth: .infinity)
         .background(.bar)
-        .animation(.spring(duration: 0.35, bounce: 0.3), value: picked.isEmpty)
+        .animation(.spring(duration: 0.25, bounce: 0.25), value: picked.isEmpty)
     }
 
     private func commit() {

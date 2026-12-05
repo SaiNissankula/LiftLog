@@ -53,7 +53,7 @@ struct WatchRoot: View {
                     .transition(.opacity)
                 }
             }
-            .animation(.smooth, value: model.state.active)
+            .animation(.snappy(duration: 0.22), value: model.state.active)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     if let hr = model.heartRate {
@@ -94,8 +94,8 @@ struct WorkoutRemote: View {
                 }
             }
         }
-        .animation(.smooth(duration: 0.3), value: st.isResting)
-        .animation(.smooth(duration: 0.3), value: st.setTitle + st.exercise)
+        .animation(.snappy(duration: 0.2), value: st.isResting)
+        .animation(.snappy(duration: 0.2), value: st.setTitle + st.exercise)
     }
 }
 

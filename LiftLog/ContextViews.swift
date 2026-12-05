@@ -23,7 +23,7 @@ struct ContextPane: View {
                         insertion: .opacity.combined(with: .offset(y: 14)),
                         removal: .opacity))
             }
-            .animation(.smooth(duration: 0.3), value: contentKey)
+            .animation(.snappy(duration: 0.2), value: contentKey)
             .scrollBounceBehavior(.basedOnSize)
             if session.pane != .summary { pinDots }
         }
@@ -662,7 +662,7 @@ struct SessionDashboard: View {
                 if !compact { exerciseTrack(w) }
                 muscles(p.muscles)
             }
-            .animation(.smooth, value: p.done)
+            .animation(.snappy(duration: 0.22), value: p.done)
             .onAppear { NowPlaying.shared.start() }
         }
     }
@@ -768,7 +768,7 @@ struct ProgressRing: View {
             }
         }
         .frame(width: size, height: size)
-        .animation(.smooth, value: fraction)
+        .animation(.snappy(duration: 0.22), value: fraction)
     }
 }
 

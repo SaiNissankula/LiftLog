@@ -82,7 +82,7 @@ struct RootView: View {
                     .transition(.opacity)
             }
         }
-        .animation(.smooth(duration: 0.4), value: session.isActive)
+        .animation(.snappy(duration: 0.25), value: session.isActive)
         .onChange(of: session.watchState, initial: true) { _, st in PhoneSync.shared.push(st) }
     }
 }

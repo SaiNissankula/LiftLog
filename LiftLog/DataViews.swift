@@ -48,9 +48,9 @@ struct DataTransferView: View {
                     }
                     Button {
                         Feedback.tap()
-                        let r = withAnimation(.smooth) { Importer.apply(p, fileUnit: fileUnit, into: context) }
+                        let r = withAnimation(.snappy(duration: 0.22)) { Importer.apply(p, fileUnit: fileUnit, into: context) }
                         Feedback.success()
-                        withAnimation(.smooth) { result = r; parsed = nil }
+                        withAnimation(.snappy(duration: 0.22)) { result = r; parsed = nil }
                     } label: {
                         Label("Import \(p.workouts.count) workouts", systemImage: "arrow.down.circle.fill")
                             .font(.headline)
@@ -120,7 +120,7 @@ struct DataTransferView: View {
             switch outcome {
             case .success(let p):
                 fileUnit = p.fileUnit ?? Units.current
-                withAnimation(.smooth) { parsed = p }
+                withAnimation(.snappy(duration: 0.22)) { parsed = p }
                 Feedback.select()
             case .failure(let e):
                 error = e.localizedDescription

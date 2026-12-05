@@ -120,16 +120,16 @@ struct LogPane: View {
                     .padding(.bottom, 24)
                 }
                 .scrollDismissesKeyboard(.interactively)
-                .animation(.smooth(duration: 0.35), value: workout.ordered.count)
+                .animation(.snappy(duration: 0.2), value: workout.ordered.count)
                 .onChange(of: session.current?.persistentModelID) { _, id in
                     guard let id else { return }
-                    withAnimation(.smooth) { proxy.scrollTo(id, anchor: .top) }
+                    withAnimation(.snappy(duration: 0.22)) { proxy.scrollTo(id, anchor: .top) }
                 }
                 .onChange(of: session.reveal) { _, id in
                     guard let id else { return }
                     Task {
-                        try? await Task.sleep(for: .milliseconds(350))
-                        withAnimation(.smooth) { proxy.scrollTo(id, anchor: .top) }
+                        try? await Task.sleep(for: .milliseconds(200))
+                        withAnimation(.snappy(duration: 0.22)) { proxy.scrollTo(id, anchor: .top) }
                         session.reveal = nil
                     }
                 }
@@ -535,7 +535,7 @@ struct ContextStrip: View {
             let f = WorkoutProgress(w).fraction
             GeometryReader { g in
                 Rectangle().fill(Color.liftGreen).frame(width: g.size.width * f)
-                    .animation(.smooth, value: f)
+                    .animation(.snappy(duration: 0.22), value: f)
             }
             .frame(height: 3)
         }

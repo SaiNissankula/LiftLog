@@ -103,7 +103,7 @@ struct MusicCard: View {
                 .transition(.opacity.combined(with: .move(edge: .bottom)))
             }
         }
-        .animation(.smooth, value: music.hasTrack)
+        .animation(.snappy(duration: 0.22), value: music.hasTrack)
     }
 
     private var art: some View {
