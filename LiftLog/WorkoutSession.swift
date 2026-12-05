@@ -271,6 +271,29 @@ final class WorkoutSession {
         try? context.save()
     }
 
+    // MARK: - Auto-fill
+
+    /// Open sets after this one, of the same kind, in the same exercise. Ticked sets and sets above
+    /// are never touched, and warmups don't fill working sets (or the other way round).
+    private func setsBelow(_ set: SetEntry) -> [SetEntry] {
+        guard !set.isCompleted, let we = set.workoutExercise else { return [] }
+        let sets = we.orderedSets
+        guard let i = sets.firstIndex(where: { $0 === set }) else { return [] }
+        return sets[(i + 1)...].filter { !$0.isCompleted && $0.kind == set.kind }
+    }
+
+    /// Typing a weight on an open set fills the open sets below it, like Strong and Hevy.
+    func setWeight(_ value: Double, on set: SetEntry) {
+        set.weight = value
+        for s in setsBelow(set) { s.weight = value }
+    }
+
+    /// Same for reps (or distance on a carry).
+    func setAmount(_ value: Double, on set: SetEntry) {
+        set.amount = value
+        for s in setsBelow(set) { s.amount = value }
+    }
+
     func delete(_ set: SetEntry) {
         Feedback.destructive()
         // A left/right pair is one set: deleting either side deletes both.

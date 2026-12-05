@@ -328,9 +328,9 @@ struct SetRow: View {
         HStack(spacing: 6) {
             kindMenu
             previousButton
-            NumberField(value: set.weight, isInteger: false, onFocus: focused) { set.weight = $0 }
+            NumberField(value: set.weight, isInteger: false, onFocus: focused) { session.setWeight($0, on: set) }
                 .frame(minWidth: SetColumns.weight, maxWidth: 130)
-            NumberField(value: set.amount, isInteger: !set.isDistance, onFocus: focused) { set.amount = $0 }
+            NumberField(value: set.amount, isInteger: !set.isDistance, onFocus: focused) { session.setAmount($0, on: set) }
                 .frame(minWidth: SetColumns.reps, maxWidth: 110)
             rpeMenu
             tickButton

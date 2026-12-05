@@ -43,6 +43,7 @@ The honest version: being on the floor is where the ideas come from. Every row b
 | A plate loader makes no sense for dumbbells | Dumbbells and kettlebells show the bells to grab, as a pair or a single |
 | Cable and machine work had nothing useful | A weight stack with the pin at your weight |
 | Farmer's carries don't have reps | Carries log weight × distance, with heaviest and longest PRs |
+| Changing the weight on one set meant retyping it on every set after it | Typing a weight or reps on an open set fills the open sets below it |
 | Bulgarian split squats need left and right logged separately | Left and right rows under one set number, with a short "switch sides" timer between them |
 
 Somewhere in there my shoulder press went up too. I'm counting that as the first PR this app unlocked.
@@ -104,6 +105,7 @@ You can swipe to pin a view (plate loader, last session, trend), and the next ti
 - Per-exercise history with best lifts and an e1RM chart. Save any past workout as a routine.
 - Apple Music controls in the dashboard: artwork, title, and big previous / play-pause / next buttons. iOS doesn't let apps see or control Spotify or YouTube, so only Apple Music is covered.
 - RPE on every set, used in an RPE-adjusted e1RM (Epley plus reps in reserve).
+- Auto-fill: typing a weight or reps on an open set fills the open sets below it in that exercise. Ticked sets and sets above stay as they are.
 - Warmup, drop and failure set types. Warmups never count toward PRs or volume.
 - Dumbbells and kettlebells as a pair or a single bell. You log the weight of one bell; a pair counts twice toward volume, a single bell once. The plate loader is only for barbells and plate-loaded machines.
 - Carries (farmer's, suitcase) log weight × distance in yards or meters, following your unit. Their PRs are heaviest and longest, and they import from and export to Strong and Hevy.
