@@ -1,0 +1,58 @@
+import Foundation
+import SwiftData
+
+enum SeedData {
+    /// Inserts the built-in exercise library once.
+    static func seedIfNeeded(_ context: ModelContext) {
+        let count = (try? context.fetchCount(FetchDescriptor<Exercise>())) ?? 0
+        guard count == 0 else { return }
+        let bar = Units.current.defaultBar
+        let list: [(String, Equipment, [String], [String], Bool, Int)] = [
+            // name, equipment, primary, secondary, uses bar, rest
+            ("Bench Press", .barbell, ["Chest"], ["Triceps", "Shoulders"], true, 180),
+            ("Incline Bench Press", .barbell, ["Chest"], ["Shoulders", "Triceps"], true, 150),
+            ("Squat", .barbell, ["Quads"], ["Glutes", "Hamstrings"], true, 180),
+            ("Front Squat", .barbell, ["Quads"], ["Glutes"], true, 180),
+            ("Deadlift", .barbell, ["Hamstrings"], ["Glutes", "Back"], true, 180),
+            ("Romanian Deadlift", .barbell, ["Hamstrings"], ["Glutes"], true, 150),
+            ("Overhead Press", .barbell, ["Shoulders"], ["Triceps"], true, 150),
+            ("Barbell Row", .barbell, ["Back"], ["Biceps"], true, 120),
+            ("Hip Thrust", .barbell, ["Glutes"], ["Hamstrings"], true, 120),
+            ("Barbell Curl", .barbell, ["Biceps"], [], true, 90),
+            ("Dumbbell Bench Press", .dumbbell, ["Chest"], ["Triceps"], false, 120),
+            ("Incline Dumbbell Press", .dumbbell, ["Chest"], ["Shoulders"], false, 120),
+            ("Dumbbell Shoulder Press", .dumbbell, ["Shoulders"], ["Triceps"], false, 120),
+            ("Lateral Raise", .dumbbell, ["Shoulders"], [], false, 60),
+            ("Dumbbell Row", .dumbbell, ["Back"], ["Biceps"], false, 90),
+            ("Dumbbell Curl", .dumbbell, ["Biceps"], [], false, 60),
+            ("Hammer Curl", .dumbbell, ["Biceps"], ["Forearms"], false, 60),
+            ("Bulgarian Split Squat", .dumbbell, ["Quads"], ["Glutes"], false, 90),
+            ("Dumbbell Fly", .dumbbell, ["Chest"], [], false, 60),
+            ("Leg Press", .machine, ["Quads"], ["Glutes"], false, 120),
+            ("Leg Extension", .machine, ["Quads"], [], false, 60),
+            ("Leg Curl", .machine, ["Hamstrings"], [], false, 60),
+            ("Calf Raise", .machine, ["Calves"], [], false, 60),
+            ("Chest Press Machine", .machine, ["Chest"], ["Triceps"], false, 90),
+            ("Hack Squat", .machine, ["Quads"], ["Glutes"], false, 120),
+            ("Pec Deck", .machine, ["Chest"], [], false, 60),
+            ("Lat Pulldown", .cable, ["Back"], ["Biceps"], false, 90),
+            ("Seated Cable Row", .cable, ["Back"], ["Biceps"], false, 90),
+            ("Triceps Pushdown", .cable, ["Triceps"], [], false, 60),
+            ("Overhead Triceps Extension", .cable, ["Triceps"], [], false, 60),
+            ("Face Pull", .cable, ["Shoulders"], ["Back"], false, 60),
+            ("Cable Fly", .cable, ["Chest"], [], false, 60),
+            ("Cable Curl", .cable, ["Biceps"], [], false, 60),
+            ("Pull Up", .bodyweight, ["Back"], ["Biceps"], false, 120),
+            ("Chin Up", .bodyweight, ["Back"], ["Biceps"], false, 120),
+            ("Dip", .bodyweight, ["Chest"], ["Triceps"], false, 120),
+            ("Push Up", .bodyweight, ["Chest"], ["Triceps"], false, 60),
+            ("Hanging Leg Raise", .bodyweight, ["Abs"], [], false, 60),
+            ("Plank", .bodyweight, ["Abs"], [], false, 60),
+        ]
+        for (name, eq, primary, secondary, usesBar, rest) in list {
+            context.insert(Exercise(name: name, equipment: eq, primary: primary, secondary: secondary,
+                                    barWeight: usesBar ? bar : 0, rest: rest))
+        }
+        try? context.save()
+    }
+}

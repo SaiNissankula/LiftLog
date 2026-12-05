@@ -1,0 +1,508 @@
+import ActivityKit
+import Foundation
+import SwiftData
+import SwiftUI
+import UIKit
+import UserNotifications
+
+/// What the right pane (or the closed context strip) shows. Driven by ticking sets,
+/// timers ending and the workout moving on. Never by tabs.
+enum PaneState: Equatable {
+    case idle
+    case preSet(WorkoutExercise)
+    case resting(WorkoutExercise)
+    case exerciseDone(finished: WorkoutExercise, next: WorkoutExercise?)
+    case summary
+}
+
+/// A manual override, chosen by swiping the right pane. The next tick releases it.
+enum PanePin: String, CaseIterable, Identifiable {
+    case plates, lastSession, trend
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .plates: "Plate loader"
+        case .lastSession: "Last session"
+        case .trend: "e1RM trend"
+        }
+    }
+}
+
+struct PRBanner: Equatable {
+    var id = UUID()
+    var exercise: String
+    var lines: [String]
+}
+
+/// The live workout. Lives outside any view so folding and unfolding only changes layout.
+@Observable
+final class WorkoutSession {
+    private(set) var workout: Workout?
+    var pane: PaneState = .idle
+    var current: WorkoutExercise?
+    private(set) var restEndsAt: Date?
+    private(set) var restStartedAt: Date?
+    var pin: PanePin?
+    var prBanner: PRBanner?
+    /// Closed / tall layout: the full context view is slid over the log.
+    var contextExpanded = false
+
+    @ObservationIgnored let context: ModelContext
+    @ObservationIgnored private var restTask: Task<Void, Never>?
+    @ObservationIgnored private var bannerTask: Task<Void, Never>?
+    @ObservationIgnored private var activity: Activity<RestActivityAttributes>?
+
+    init(context: ModelContext) {
+        self.context = context
+        resumeIfNeeded()
+    }
+
+    var isActive: Bool { workout != nil }
+    var isResting: Bool { restEndsAt.map { $0 > Date() } ?? false }
+
+    // MARK: - Start / finish
+
+    func startEmpty() {
+        begin(Workout(name: Self.defaultName()))
+    }
+
+    func start(routine: Routine) {
+        let w = Workout(name: routine.name, routine: routine)
+        context.insert(w)
+        for item in routine.orderedItems {
+            guard let ex = item.exercise else { continue }
+            let we = WorkoutExercise(exercise: ex, order: item.order)
+            we.restSeconds = item.restSeconds
+            we.supersetGroup = item.supersetGroup
+            we.repLow = item.repLow
+            we.repHigh = item.repHigh
+            we.targetRPE = item.targetRPE
+            we.workout = w
+            context.insert(we)
+            let prev = we.previousSession?.orderedSets.filter { $0.kind != .warmup } ?? []
+            for i in 0..<max(item.targetSets, 1) {
+                let p = i < prev.count ? prev[i] : prev.last
+                let s = SetEntry(index: i, kind: .working, weight: p?.weight ?? 0,
+                                 reps: p?.reps ?? item.repHigh, rpe: nil)
+                s.workoutExercise = we
+                context.insert(s)
+            }
+        }
+        begin(w)
+    }
+
+    private func begin(_ w: Workout) {
+        if w.modelContext == nil { context.insert(w) }
+        try? context.save()
+        workout = w
+        current = w.ordered.first
+        pane = current.map { .preSet($0) } ?? .idle
+        pin = nil
+        contextExpanded = false
+        requestNotificationPermission()
+    }
+
+    func finish() {
+        pane = .summary
+        pin = nil
+        contextExpanded = true
+    }
+
+    func keepTraining() {
+        contextExpanded = false
+        if let c = current ?? workout?.ordered.first(where: { !$0.isDone }) {
+            pane = .preSet(c)
+        } else if let last = workout?.ordered.last {
+            pane = .exerciseDone(finished: last, next: nil)
+        } else {
+            pane = .idle
+        }
+    }
+
+    /// Saves the workout: unticked sets and exercises with nothing logged are dropped.
+    func save() {
+        guard let w = workout else { return }
+        for we in w.ordered {
+            for s in we.orderedSets where !s.isCompleted { context.delete(s) }
+            if we.completedSets.isEmpty { context.delete(we) }
+        }
+        w.endedAt = Date()
+        try? context.save()
+        reset()
+    }
+
+    func discard() {
+        if let w = workout { context.delete(w) }
+        try? context.save()
+        reset()
+    }
+
+    private func reset() {
+        stopRest()
+        workout = nil
+        current = nil
+        pane = .idle
+        pin = nil
+        prBanner = nil
+        contextExpanded = false
+    }
+
+    private func resumeIfNeeded() {
+        var d = FetchDescriptor<Workout>(predicate: #Predicate { $0.endedAt == nil },
+                                         sortBy: [SortDescriptor(\.startedAt, order: .reverse)])
+        d.fetchLimit = 1
+        guard let w = try? context.fetch(d).first else { return }
+        workout = w
+        current = w.ordered.first { !$0.isDone } ?? w.ordered.first
+        pane = current.map { .preSet($0) } ?? .idle
+        if let end = UserDefaults.standard.object(forKey: "restEndsAt") as? Date, end > Date(),
+           let start = UserDefaults.standard.object(forKey: "restStartedAt") as? Date {
+            restStartedAt = start
+            restEndsAt = end
+            if let c = current { pane = .resting(c) }
+            scheduleRestEnd()
+            activity = Activity<RestActivityAttributes>.activities.first
+        }
+    }
+
+    // MARK: - Exercises and sets
+
+    func add(exercises: [Exercise]) {
+        guard let w = workout else { return }
+        var order = (w.ordered.last?.order ?? -1) + 1
+        var firstAdded: WorkoutExercise?
+        for ex in exercises {
+            let we = WorkoutExercise(exercise: ex, order: order)
+            we.workout = w
+            context.insert(we)
+            let prev = we.previousSession?.orderedSets.filter { $0.kind != .warmup } ?? []
+            let count = max(prev.count, 3)
+            for i in 0..<count {
+                let p = i < prev.count ? prev[i] : prev.last
+                let s = SetEntry(index: i, weight: p?.weight ?? 0, reps: p?.reps ?? 0, rpe: nil)
+                s.workoutExercise = we
+                context.insert(s)
+            }
+            order += 1
+            if firstAdded == nil { firstAdded = we }
+        }
+        try? context.save()
+        if current == nil || current?.isDone == true, let f = firstAdded {
+            current = f
+            if !isResting { pane = .preSet(f) }
+        }
+    }
+
+    @discardableResult
+    func addSet(to we: WorkoutExercise, kind: SetKind = .working) -> SetEntry {
+        let sets = we.orderedSets
+        let idx = (sets.last?.index ?? -1) + 1
+        let prevSets = we.previousSession?.orderedSets.filter { $0.kind != .warmup } ?? []
+        let workingIdx = sets.filter { $0.kind != .warmup }.count
+        let source = sets.last ?? (workingIdx < prevSets.count ? prevSets[workingIdx] : nil)
+        let s = SetEntry(index: idx, kind: kind, weight: source?.weight ?? 0, reps: source?.reps ?? 0, rpe: nil)
+        s.workoutExercise = we
+        context.insert(s)
+        try? context.save()
+        return s
+    }
+
+    func addWarmups(to we: WorkoutExercise) {
+        guard let first = we.orderedSets.first(where: { $0.kind != .warmup }), first.weight > 0 else { return }
+        let ramp = Lift.warmupRamp(to: first.weight, bar: we.exercise?.barWeight ?? 0,
+                                   step: Units.current.smallestJump)
+        guard !ramp.isEmpty else { return }
+        for s in we.orderedSets { s.index += ramp.count }
+        for (i, r) in ramp.enumerated() {
+            let s = SetEntry(index: i, kind: .warmup, weight: r.weight, reps: r.reps)
+            s.workoutExercise = we
+            context.insert(s)
+        }
+        try? context.save()
+    }
+
+    func delete(_ set: SetEntry) {
+        context.delete(set)
+        try? context.save()
+    }
+
+    func remove(_ we: WorkoutExercise) {
+        if current === we { current = nil }
+        if case .preSet(let p) = pane, p === we { pane = .idle }
+        context.delete(we)
+        try? context.save()
+        if current == nil, let next = workout?.ordered.first(where: { !$0.isDone && $0 !== we }) {
+            current = next
+            if !isResting { pane = .preSet(next) }
+        }
+    }
+
+    func move(_ we: WorkoutExercise, by delta: Int) {
+        guard let list = workout?.ordered, let i = list.firstIndex(where: { $0 === we }) else { return }
+        let j = i + delta
+        guard list.indices.contains(j) else { return }
+        let other = list[j]
+        (we.order, other.order) = (other.order, we.order)
+        try? context.save()
+    }
+
+    /// Links this exercise with the next one into a superset (or unlinks it).
+    func toggleSuperset(_ we: WorkoutExercise) {
+        guard let list = workout?.ordered, let i = list.firstIndex(where: { $0 === we }) else { return }
+        if we.supersetGroup != nil {
+            let g = we.supersetGroup
+            for e in list where e.supersetGroup == g { e.supersetGroup = nil }
+        } else if i + 1 < list.count {
+            let g = (list.compactMap(\.supersetGroup).max() ?? 0) + 1
+            we.supersetGroup = g
+            list[i + 1].supersetGroup = g
+        }
+        try? context.save()
+    }
+
+    // MARK: - The one event: ticking a set
+
+    /// The set the bottom-left Tick button will complete.
+    var tickTarget: SetEntry? {
+        if let s = current?.nextOpenSet { return s }
+        return workout?.ordered.lazy.compactMap(\.nextOpenSet).first
+    }
+
+    func tick(_ set: SetEntry) {
+        guard let we = set.workoutExercise, !set.isCompleted else { return }
+        set.completedAt = Date()
+        if set.reps == 0, let prev = we.orderedSets.last(where: { $0.isCompleted && $0 !== set }) {
+            set.reps = prev.reps
+        }
+        pin = nil
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        checkPR(set, in: we)
+        try? context.save()
+
+        // Supersets alternate: after A, go straight to B; rest only after the round.
+        let group = supersetMembers(of: we)
+        if group.count > 1 {
+            let idx = group.firstIndex { $0 === we } ?? 0
+            let after = Array(group[(idx + 1)...]).first { $0.nextOpenSet != nil }
+            if let partner = after {
+                current = partner
+                pane = .preSet(partner)
+                return
+            }
+            if let restart = group.first(where: { $0.nextOpenSet != nil }) {
+                current = restart
+                startRest(seconds: we.restSeconds, for: restart)
+                pane = .resting(restart)
+                return
+            }
+        } else if we.nextOpenSet != nil {
+            current = we
+            startRest(seconds: we.restSeconds, for: we)
+            pane = .resting(we)
+            return
+        }
+
+        // Exercise (or superset round) finished.
+        let next = nextExercise(after: group.last ?? we)
+        current = next
+        if let next {
+            startRest(seconds: we.restSeconds, for: next)
+        }
+        pane = .exerciseDone(finished: we, next: next)
+    }
+
+    func untick(_ set: SetEntry) {
+        set.completedAt = nil
+        for r in set.records ?? [] { context.delete(r) }
+        try? context.save()
+    }
+
+    /// Typing into a set row early: the pane moves to Before a set; the timer keeps running.
+    func editing(_ we: WorkoutExercise) {
+        guard workout != nil else { return }
+        if case .summary = pane { return }
+        if case .preSet(let p) = pane, p === we { return }
+        current = we
+        pane = .preSet(we)
+    }
+
+    func startNext(_ we: WorkoutExercise) {
+        current = we
+        pane = .preSet(we)
+        contextExpanded = false
+    }
+
+    private func supersetMembers(of we: WorkoutExercise) -> [WorkoutExercise] {
+        guard let g = we.supersetGroup, let list = workout?.ordered else { return [we] }
+        return list.filter { $0.supersetGroup == g }
+    }
+
+    private func nextExercise(after we: WorkoutExercise) -> WorkoutExercise? {
+        guard let list = workout?.ordered else { return nil }
+        let i = list.firstIndex { $0 === we } ?? -1
+        let later = list.dropFirst(i + 1).first { $0.nextOpenSet != nil }
+        return later ?? list.first { $0.nextOpenSet != nil }
+    }
+
+    // MARK: - PRs
+
+    private func checkPR(_ set: SetEntry, in we: WorkoutExercise) {
+        guard set.kind.counts, set.weight > 0, set.reps > 0, let ex = we.exercise else { return }
+        let hasHistory = !ex.finishedSessions.isEmpty
+        var lines: [String] = []
+        let candidates: [(PRKind, Double)] = [(.e1RM, set.e1RM), (.weight, set.weight)]
+        // Baseline from every earlier logged set, so history without stored records still counts.
+        let earlier = (ex.workoutExercises ?? [])
+            .filter { $0.workout?.endedAt != nil || $0 === we }
+            .flatMap(\.completedSets)
+            .filter { $0 !== set && $0.kind.counts }
+        for (kind, value) in candidates {
+            let fromHistory = earlier.map { kind == .e1RM ? $0.e1RM : $0.weight }.max() ?? 0
+            let best = max(ex.best(kind)?.value ?? 0, fromHistory)
+            guard value > best + 0.001 else { continue }
+            // One record per kind per workout: drop the one this set just beat.
+            for r in ex.records ?? [] where r.kind == kind && r.setEntry?.workoutExercise === we {
+                context.delete(r)
+            }
+            context.insert(PersonalRecord(exercise: ex, set: set, kind: kind, value: value))
+            if hasHistory {
+                switch kind {
+                case .e1RM: lines.append("e1RM \(Units.format(value.rounded())) \(Units.symbol)")
+                case .weight: lines.append("Heaviest \(Units.format(value)) \(Units.symbol)")
+                }
+            }
+        }
+        guard !lines.isEmpty else { return }
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        let banner = PRBanner(exercise: ex.name, lines: lines)
+        prBanner = banner
+        bannerTask?.cancel()
+        bannerTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled, self?.prBanner?.id == banner.id else { return }
+            withAnimation { self?.prBanner = nil }
+        }
+    }
+
+    // MARK: - Rest timer
+
+    private func startRest(seconds: Int, for next: WorkoutExercise) {
+        guard seconds > 0 else { return }
+        restStartedAt = Date()
+        restEndsAt = Date().addingTimeInterval(TimeInterval(seconds))
+        persistRest()
+        scheduleRestEnd()
+        scheduleNotification(for: next)
+        startOrUpdateActivity(for: next)
+    }
+
+    func adjustRest(by seconds: Int) {
+        guard let end = restEndsAt else { return }
+        let newEnd = max(Date().addingTimeInterval(1), end.addingTimeInterval(TimeInterval(seconds)))
+        restEndsAt = newEnd
+        persistRest()
+        scheduleRestEnd()
+        if let c = current {
+            scheduleNotification(for: c)
+            startOrUpdateActivity(for: c)
+        }
+    }
+
+    func skipRest() {
+        stopRest()
+        if case .resting(let we) = pane { pane = .preSet(we) }
+    }
+
+    private func scheduleRestEnd() {
+        restTask?.cancel()
+        guard let end = restEndsAt else { return }
+        restTask = Task { [weak self] in
+            let delay = end.timeIntervalSinceNow
+            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
+            guard !Task.isCancelled else { return }
+            self?.restTimerEnded()
+        }
+    }
+
+    private func restTimerEnded() {
+        stopRest()
+        UINotificationFeedbackGenerator().notificationOccurred(.warning)
+        if case .resting(let we) = pane { pane = .preSet(we) }
+    }
+
+    private func stopRest() {
+        restTask?.cancel()
+        restTask = nil
+        restEndsAt = nil
+        restStartedAt = nil
+        persistRest()
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["rest"])
+        endActivity()
+    }
+
+    private func persistRest() {
+        UserDefaults.standard.set(restEndsAt, forKey: "restEndsAt")
+        UserDefaults.standard.set(restStartedAt, forKey: "restStartedAt")
+    }
+
+    private func nextLabels(for we: WorkoutExercise) -> (String, String) {
+        let set = we.nextOpenSet
+        let n = set.flatMap { we.workingNumber(of: $0) }.map { " · set \($0)" } ?? ""
+        return (we.name + n, set.map { "\(Units.format($0.weight)) × \($0.reps)" } ?? "")
+    }
+
+    // MARK: Notifications and Live Activity
+
+    private func requestNotificationPermission() {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    }
+
+    private func scheduleNotification(for we: WorkoutExercise) {
+        guard let end = restEndsAt else { return }
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: ["rest"])
+        let (label, target) = nextLabels(for: we)
+        let content = UNMutableNotificationContent()
+        content.title = "Rest over"
+        content.body = target.isEmpty ? label : "\(label): \(target)"
+        content.sound = .default
+        content.interruptionLevel = .timeSensitive
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, end.timeIntervalSinceNow), repeats: false)
+        center.add(UNNotificationRequest(identifier: "rest", content: content, trigger: trigger))
+    }
+
+    private func startOrUpdateActivity(for we: WorkoutExercise) {
+        guard ActivityAuthorizationInfo().areActivitiesEnabled,
+              let end = restEndsAt, let start = restStartedAt else { return }
+        let (label, target) = nextLabels(for: we)
+        let state = RestActivityAttributes.ContentState(endsAt: end, startedAt: start,
+                                                         nextLabel: label, nextTarget: target)
+        let content = ActivityContent(state: state, staleDate: end)
+        if let id = activity?.id {
+            Task.detached {
+                await Activity<RestActivityAttributes>.activities.first { $0.id == id }?.update(content)
+            }
+        } else {
+            activity = try? Activity.request(
+                attributes: RestActivityAttributes(workoutName: workout?.name ?? "Workout"),
+                content: content)
+        }
+    }
+
+    private func endActivity() {
+        guard let id = activity?.id else { return }
+        activity = nil
+        Task.detached {
+            await Activity<RestActivityAttributes>.activities.first { $0.id == id }?.end(nil, dismissalPolicy: .immediate)
+        }
+    }
+
+    static func defaultName() -> String {
+        let h = Calendar.current.component(.hour, from: Date())
+        switch h {
+        case 5..<12: return "Morning Workout"
+        case 12..<17: return "Afternoon Workout"
+        default: return "Evening Workout"
+        }
+    }
+}

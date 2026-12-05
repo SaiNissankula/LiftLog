@@ -1,0 +1,539 @@
+import SwiftData
+import SwiftUI
+
+/// The workout screen. Wider than tall (Duo open, held wide) gets two panes split at the fold:
+/// log on the left, context on the right. Taller than wide (closed passport, or open held tall)
+/// gets one column with the context strip on top. The log keeps its place in the view tree
+/// in both, so folding mid-set keeps scroll position and the field you are typing in.
+struct WorkoutView: View {
+    @Environment(WorkoutSession.self) private var session
+    @Environment(\.horizontalSizeClass) private var hSize
+
+    var body: some View {
+        GeometryReader { geo in
+            let wide = geo.size.width > geo.size.height * 1.05 && hSize == .regular
+            let split = splitX(geo, wide: wide)
+            HStack(spacing: 0) {
+                VStack(spacing: 0) {
+                    if !wide {
+                        ContextStrip()
+                    }
+                    LogPane(wide: wide)
+                }
+                .frame(width: wide ? split.left : geo.size.width)
+                .overlay(alignment: .top) {
+                    if !wide && session.contextExpanded {
+                        ContextOverlay()
+                            .transition(.move(edge: .top).combined(with: .opacity))
+                    }
+                }
+
+                if wide {
+                    Color.clear.frame(width: split.gap)
+                    ContextPane(wide: true)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .background(Color(.secondarySystemBackground))
+                }
+            }
+            .animation(.snappy, value: session.contextExpanded)
+        }
+    }
+
+    /// Splits at the fold when the system reports one (`.division`), else in the middle.
+    private func splitX(_ geo: GeometryProxy, wide: Bool) -> (left: CGFloat, gap: CGFloat) {
+        guard wide else { return (geo.size.width, 0) }
+        let regions = geo.reservedRegions(kind: .division, options: .includeInactive)
+        if let fold = regions.first(where: { $0.frame.height > $0.frame.width }), fold.frame.minX > 100 {
+            return (fold.frame.minX, max(fold.frame.width, 1))
+        }
+        return (geo.size.width / 2, 1)
+    }
+}
+
+// MARK: - Left pane: the log
+
+struct LogPane: View {
+    @Environment(WorkoutSession.self) private var session
+    let wide: Bool
+    @State private var showPicker = false
+    @State private var confirmDiscard = false
+
+    var body: some View {
+        if let workout = session.workout {
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(spacing: 14) {
+                        header(workout)
+                        ForEach(workout.ordered) { we in
+                            ExerciseCard(we: we, isCurrent: session.current === we)
+                                .id(we.persistentModelID)
+                        }
+                        Button {
+                            showPicker = true
+                        } label: {
+                            Label("Add exercise", systemImage: "plus")
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                        }
+                        .buttonStyle(.bordered)
+                        Button("Discard workout", role: .destructive) { confirmDiscard = true }
+                            .font(.footnote)
+                            .padding(.top, 8)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 24)
+                }
+                .scrollDismissesKeyboard(.interactively)
+                .onChange(of: session.current?.persistentModelID) { _, id in
+                    guard let id else { return }
+                    withAnimation { proxy.scrollTo(id, anchor: .top) }
+                }
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                BottomBar(showPicker: $showPicker)
+            }
+            .sheet(isPresented: $showPicker) {
+                ExercisePicker { session.add(exercises: $0) }
+            }
+            .confirmationDialog("Discard this workout?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                Button("Discard workout", role: .destructive) { session.discard() }
+            }
+        }
+    }
+
+    private func header(_ w: Workout) -> some View {
+        @Bindable var w = w
+        return HStack(alignment: .firstTextBaseline) {
+            TextField("Workout name", text: $w.name)
+                .font(.title2.weight(.bold))
+            Spacer()
+            Text(w.startedAt, style: .timer)
+                .font(.headline.monospacedDigit())
+                .foregroundStyle(.secondary)
+        }
+        .padding(.top, 8)
+    }
+}
+
+/// Primary actions live bottom-left in every layout, so the thumb finds Tick without looking.
+struct BottomBar: View {
+    @Environment(WorkoutSession.self) private var session
+    @Binding var showPicker: Bool
+
+    var body: some View {
+        HStack(spacing: 10) {
+            if let set = session.tickTarget, let we = set.workoutExercise {
+                Button {
+                    session.tick(set)
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "checkmark")
+                            .font(.title3.weight(.bold))
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("Tick \(setName(set, we))")
+                                .font(.subheadline.weight(.bold))
+                            Text("\(set.label) · \(we.name)")
+                                .font(.caption)
+                                .lineLimit(1)
+                        }
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 10)
+                    .frame(minWidth: 150, alignment: .leading)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.liftGreen)
+                .foregroundStyle(.black)
+            } else {
+                Button { showPicker = true } label: {
+                    Label("Add exercise", systemImage: "plus")
+                        .padding(.vertical, 10)
+                }
+                .buttonStyle(.borderedProminent)
+            }
+            Spacer(minLength: 4)
+            Button { showPicker = true } label: {
+                Image(systemName: "plus").padding(6)
+            }
+            .buttonStyle(.bordered)
+            .accessibilityLabel("Add exercise")
+            Button("Finish") { session.finish() }
+                .buttonStyle(.bordered)
+                .fontWeight(.semibold)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.bar)
+    }
+
+    private func setName(_ s: SetEntry, _ we: WorkoutExercise) -> String {
+        if let n = we.workingNumber(of: s) { return "set \(n)" }
+        return "warmup"
+    }
+}
+
+// MARK: - Exercise card
+
+struct ExerciseCard: View {
+    @Environment(WorkoutSession.self) private var session
+    let we: WorkoutExercise
+    let isCurrent: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if we.supersetGroup != nil {
+                    Text("SS")
+                        .font(.caption2.weight(.heavy))
+                        .padding(.horizontal, 5).padding(.vertical, 2)
+                        .background(Color.orange.opacity(0.25), in: .capsule)
+                }
+                Text(we.name)
+                    .font(.headline)
+                    .foregroundStyle(isCurrent ? Color.liftGreen : .primary)
+                if let t = we.targetLabel {
+                    Text(t).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Text("\(we.restSeconds / 60):\(String(format: "%02d", we.restSeconds % 60))")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                menu
+            }
+            SetHeaderRow()
+            ForEach(we.orderedSets) { s in
+                SetRow(set: s, we: we)
+            }
+            Button {
+                session.addSet(to: we)
+            } label: {
+                Label("Add set", systemImage: "plus")
+                    .font(.subheadline)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+            }
+            .buttonStyle(.borderless)
+        }
+        .padding(10)
+        .background(Color(.secondarySystemBackground).opacity(0.6), in: .rect(cornerRadius: 14))
+        .overlay {
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(isCurrent ? Color.liftGreen.opacity(0.6) : .clear, lineWidth: 1.5)
+        }
+    }
+
+    private var menu: some View {
+        Menu {
+            Button("Add warmup sets", systemImage: "flame") { session.addWarmups(to: we) }
+            Menu("Rest time", systemImage: "timer") {
+                ForEach([60, 90, 120, 150, 180, 240, 300], id: \.self) { s in
+                    Button("\(s / 60):\(String(format: "%02d", s % 60))") {
+                        we.restSeconds = s
+                        we.exercise?.defaultRestSeconds = s
+                    }
+                }
+            }
+            Button(we.supersetGroup == nil ? "Superset with next" : "Remove superset",
+                   systemImage: "link") { session.toggleSuperset(we) }
+            Button("Move up", systemImage: "arrow.up") { session.move(we, by: -1) }
+            Button("Move down", systemImage: "arrow.down") { session.move(we, by: 1) }
+            Button("Remove exercise", systemImage: "trash", role: .destructive) { session.remove(we) }
+        } label: {
+            Image(systemName: "ellipsis.circle")
+                .font(.title3)
+                .padding(.leading, 4)
+        }
+    }
+}
+
+/// Column widths shared by the header and the rows.
+enum SetColumns {
+    static let set: CGFloat = 30
+    static let prev: CGFloat = 76
+    static let weight: CGFloat = 66
+    static let reps: CGFloat = 46
+    static let rpe: CGFloat = 40
+    static let tick: CGFloat = 40
+}
+
+struct SetHeaderRow: View {
+    var body: some View {
+        HStack(spacing: 6) {
+            Text("SET").frame(width: SetColumns.set)
+            Text("PREVIOUS").frame(minWidth: SetColumns.prev, maxWidth: 150, alignment: .leading)
+            Text(Units.symbol.uppercased()).frame(minWidth: SetColumns.weight, maxWidth: 130)
+            Text("REPS").frame(minWidth: SetColumns.reps, maxWidth: 110)
+            Text("RPE").frame(minWidth: SetColumns.rpe, maxWidth: 70)
+            Image(systemName: "checkmark").frame(minWidth: SetColumns.tick, maxWidth: 70)
+        }
+        .font(.caption2.weight(.semibold))
+        .foregroundStyle(.secondary)
+    }
+}
+
+/// One line per set: number, previous, weight, reps, RPE, tick. No second line.
+struct SetRow: View {
+    @Environment(WorkoutSession.self) private var session
+    @Bindable var set: SetEntry
+    let we: WorkoutExercise
+
+    var body: some View {
+        HStack(spacing: 6) {
+            kindMenu
+            previousButton
+            NumberField(value: set.weight, isInteger: false, onFocus: focused) { set.weight = $0 }
+                .frame(minWidth: SetColumns.weight, maxWidth: 130)
+            NumberField(value: Double(set.reps), isInteger: true, onFocus: focused) { set.reps = Int($0) }
+                .frame(minWidth: SetColumns.reps, maxWidth: 110)
+            rpeMenu
+            tickButton
+        }
+        .padding(.vertical, 3)
+        .background(set.isCompleted ? Color.liftGreen.opacity(0.18) : .clear, in: .rect(cornerRadius: 8))
+        .overlay(alignment: .topLeading) {
+            if !(set.records ?? []).isEmpty {
+                Image(systemName: "trophy.fill")
+                    .font(.caption2)
+                    .foregroundStyle(.yellow)
+                    .offset(x: 2, y: -2)
+            }
+        }
+    }
+
+    private func focused() { session.editing(we) }
+
+    private var kindMenu: some View {
+        Menu {
+            ForEach(SetKind.allCases) { k in
+                Button(k.label) { set.kind = k }
+            }
+            Divider()
+            Button("Delete set", role: .destructive) { session.delete(set) }
+        } label: {
+            Text(set.kind == .working ? "\(we.workingNumber(of: set) ?? 0)" : set.kind.short)
+                .font(.subheadline.weight(.bold).monospacedDigit())
+                .foregroundStyle(kindColor)
+                .frame(width: SetColumns.set, height: 34)
+        }
+    }
+
+    private var kindColor: Color {
+        switch set.kind {
+        case .warmup: .orange
+        case .working: .primary
+        case .drop: .purple
+        case .failure: .red
+        }
+    }
+
+    /// The same set last session; tap to copy it in.
+    private var previous: SetEntry? {
+        guard let prev = we.previousSession else { return nil }
+        let mine = we.orderedSets.filter { $0.kind == set.kind }
+        let theirs = prev.orderedSets.filter { $0.kind == set.kind }
+        guard let i = mine.firstIndex(where: { $0 === set }), i < theirs.count else { return nil }
+        return theirs[i]
+    }
+
+    private var previousButton: some View {
+        Button {
+            if let p = previous {
+                set.weight = p.weight
+                set.reps = p.reps
+                set.rpe = p.rpe
+            }
+        } label: {
+            Group {
+                if let p = previous {
+                    Text(p.label + (p.rpe.map { " @\(RPE.format($0))" } ?? ""))
+                } else {
+                    Text("—")
+                }
+            }
+            .font(.footnote.monospacedDigit())
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .frame(minWidth: SetColumns.prev, maxWidth: 150, alignment: .leading)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var rpeMenu: some View {
+        Menu {
+            Button("None") { set.rpe = nil }
+            ForEach(RPE.values.reversed(), id: \.self) { v in
+                Button(RPE.format(v)) { set.rpe = v }
+            }
+        } label: {
+            Text(set.rpe.map(RPE.format) ?? "–")
+                .font(.subheadline.monospacedDigit())
+                .frame(minWidth: SetColumns.rpe, maxWidth: 70, minHeight: 34, maxHeight: 34)
+                .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 8))
+        }
+        .foregroundStyle(set.rpe == nil ? .secondary : .primary)
+    }
+
+    private var tickButton: some View {
+        Button {
+            if set.isCompleted { session.untick(set) } else { session.tick(set) }
+        } label: {
+            Image(systemName: "checkmark")
+                .font(.headline.weight(.bold))
+                .frame(minWidth: SetColumns.tick, maxWidth: 70, minHeight: 34, maxHeight: 34)
+                .background(set.isCompleted ? Color.liftGreen : Color(.tertiarySystemFill), in: .rect(cornerRadius: 8))
+                .foregroundStyle(set.isCompleted ? .black : .secondary)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(set.isCompleted ? "Untick set" : "Tick set")
+    }
+}
+
+/// A number field that selects its contents on focus, so you type over the old value.
+struct NumberField: View {
+    let value: Double
+    let isInteger: Bool
+    var onFocus: () -> Void = {}
+    let onCommit: (Double) -> Void
+
+    @State private var text = ""
+    @State private var selection: TextSelection?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        TextField("0", text: $text, selection: $selection)
+            .keyboardType(isInteger ? .numberPad : .decimalPad)
+            .multilineTextAlignment(.center)
+            .font(.body.weight(.semibold).monospacedDigit())
+            .frame(height: 34)
+            .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 8))
+            .focused($focused)
+            .onAppear { text = format(value) }
+            .onChange(of: value) { _, v in if !focused { text = format(v) } }
+            .onChange(of: text) { _, t in
+                if t.isEmpty { return }
+                if let v = Double(t.replacingOccurrences(of: ",", with: ".")) { onCommit(v) }
+            }
+            .onChange(of: focused) { _, f in
+                if f {
+                    onFocus()
+                    DispatchQueue.main.async {
+                        selection = TextSelection(range: text.startIndex..<text.endIndex)
+                    }
+                } else {
+                    if text.isEmpty { onCommit(0) }
+                    text = format(value)
+                }
+            }
+            .toolbar {
+                if focused {
+                    ToolbarItemGroup(placement: .keyboard) {
+                        Spacer()
+                        Button("Done") { focused = false }
+                            .fontWeight(.semibold)
+                    }
+                }
+            }
+    }
+
+    private func format(_ v: Double) -> String {
+        if v == 0 { return "" }
+        return isInteger ? String(Int(v)) : Units.format(v)
+    }
+}
+
+// MARK: - Closed / tall layout: context strip and overlay
+
+/// The right pane's single most important number, pinned above the log. Tap for the full view.
+struct ContextStrip: View {
+    @Environment(WorkoutSession.self) private var session
+
+    var body: some View {
+        Button {
+            session.contextExpanded.toggle()
+        } label: {
+            HStack(spacing: 12) {
+                content
+                Spacer(minLength: 4)
+                Image(systemName: session.contextExpanded ? "chevron.up" : "chevron.down")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity)
+            .background(Color(.secondarySystemBackground))
+        }
+        .buttonStyle(.plain)
+        .overlay(alignment: .bottom) {
+            if let b = session.prBanner {
+                PRBannerView(banner: b).offset(y: 44).allowsHitTesting(false)
+            }
+        }
+        .zIndex(1)
+    }
+
+    @ViewBuilder private var content: some View {
+        if let start = session.restStartedAt, let end = session.restEndsAt {
+            HStack(spacing: 10) {
+                Text("REST").font(.caption.weight(.heavy)).foregroundStyle(Color.liftGreen)
+                Text(timerInterval: start...end, countsDown: true)
+                    .font(.title2.weight(.bold).monospacedDigit())
+                if let we = session.current, let s = we.nextOpenSet {
+                    Text("next \(s.label)")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+        } else {
+            switch session.pane {
+            case .preSet(let we):
+                if let s = we.nextOpenSet {
+                    HStack(spacing: 8) {
+                        Text(s.label).font(.title2.weight(.bold).monospacedDigit())
+                        Text(we.name).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                } else {
+                    Text(we.name).font(.headline)
+                }
+            case .resting(let we):
+                Text(we.name).font(.headline)
+            case .exerciseDone(_, let next):
+                Text(next.map { "Next: \($0.name)" } ?? "All exercises done")
+                    .font(.headline)
+            case .summary:
+                Text("Workout summary").font(.headline)
+            case .idle:
+                Text("Add an exercise to start").font(.headline).foregroundStyle(.secondary)
+            }
+        }
+    }
+}
+
+struct ContextOverlay: View {
+    @Environment(WorkoutSession.self) private var session
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ContextPane(wide: false)
+                .frame(maxHeight: .infinity)
+            Button {
+                session.contextExpanded = false
+            } label: {
+                Capsule().fill(.secondary).frame(width: 40, height: 5)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Close")
+        }
+        .background(Color(.secondarySystemBackground))
+        .clipShape(.rect(bottomLeadingRadius: 20, bottomTrailingRadius: 20))
+        .shadow(radius: 12)
+        .padding(.top, 50)
+        .gesture(DragGesture().onEnded { v in
+            if v.translation.height < -40 { session.contextExpanded = false }
+        })
+    }
+}

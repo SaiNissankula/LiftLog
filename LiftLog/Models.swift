@@ -1,0 +1,259 @@
+import Foundation
+import SwiftData
+
+nonisolated enum Equipment: String, Codable, CaseIterable, Identifiable {
+    case barbell, dumbbell, machine, cable, bodyweight, other
+    var id: String { rawValue }
+    var label: String { rawValue.capitalized }
+}
+
+nonisolated enum SetKind: String, Codable, CaseIterable, Identifiable {
+    case warmup, working, drop, failure
+    var id: String { rawValue }
+    var short: String {
+        switch self {
+        case .warmup: "W"
+        case .working: ""
+        case .drop: "D"
+        case .failure: "F"
+        }
+    }
+    var label: String { rawValue.capitalized }
+    /// Warmups never count for PRs or volume.
+    var counts: Bool { self != .warmup }
+}
+
+nonisolated enum PRKind: String, Codable {
+    case e1RM, weight
+    var label: String {
+        switch self {
+        case .e1RM: "Est. 1RM"
+        case .weight: "Heaviest"
+        }
+    }
+}
+
+@Model
+final class Exercise {
+    var name: String = ""
+    var equipmentRaw: String = Equipment.barbell.rawValue
+    var primaryMuscles: [String] = []
+    var secondaryMuscles: [String] = []
+    /// Only used by the plate loader. 0 means "not loaded with plates".
+    var barWeight: Double = 0
+    var defaultRestSeconds: Int = 120
+    var notes: String = ""
+    /// Your own form cues, shown before a set.
+    var cues: String = ""
+    var isCustom: Bool = false
+    var createdAt: Date = Date()
+
+    @Relationship(deleteRule: .cascade, inverse: \WorkoutExercise.exercise)
+    var workoutExercises: [WorkoutExercise]? = []
+    @Relationship(deleteRule: .cascade, inverse: \RoutineExercise.exercise)
+    var routineItems: [RoutineExercise]? = []
+    @Relationship(deleteRule: .cascade, inverse: \PersonalRecord.exercise)
+    var records: [PersonalRecord]? = []
+
+    init(name: String, equipment: Equipment, primary: [String], secondary: [String] = [],
+         barWeight: Double = 0, rest: Int = 120, isCustom: Bool = false) {
+        self.name = name
+        self.equipmentRaw = equipment.rawValue
+        self.primaryMuscles = primary
+        self.secondaryMuscles = secondary
+        self.barWeight = barWeight
+        self.defaultRestSeconds = rest
+        self.isCustom = isCustom
+    }
+
+    var equipment: Equipment {
+        get { Equipment(rawValue: equipmentRaw) ?? .other }
+        set { equipmentRaw = newValue.rawValue }
+    }
+
+    var usesPlates: Bool { equipment == .barbell && barWeight > 0 }
+
+    var primaryMuscle: String { primaryMuscles.first ?? "Other" }
+
+    /// Finished sessions of this exercise, newest first.
+    var finishedSessions: [WorkoutExercise] {
+        (workoutExercises ?? [])
+            .filter { $0.workout?.endedAt != nil }
+            .sorted { ($0.workout?.startedAt ?? .distantPast) > ($1.workout?.startedAt ?? .distantPast) }
+    }
+
+    func best(_ kind: PRKind) -> PersonalRecord? {
+        (records ?? []).filter { $0.kind == kind }.max { $0.value < $1.value }
+    }
+}
+
+@Model
+final class Routine {
+    var name: String = ""
+    var createdAt: Date = Date()
+    var notes: String = ""
+    @Relationship(deleteRule: .cascade, inverse: \RoutineExercise.routine)
+    var items: [RoutineExercise]? = []
+    @Relationship(deleteRule: .nullify, inverse: \Workout.routine)
+    var workouts: [Workout]? = []
+
+    init(name: String) { self.name = name }
+
+    var orderedItems: [RoutineExercise] { (items ?? []).sorted { $0.order < $1.order } }
+
+    var lastPerformed: Date? {
+        (workouts ?? []).compactMap(\.endedAt).max()
+    }
+}
+
+@Model
+final class RoutineExercise {
+    var routine: Routine?
+    var exercise: Exercise?
+    var order: Int = 0
+    var targetSets: Int = 3
+    var repLow: Int = 8
+    var repHigh: Int = 10
+    var targetRPE: Double?
+    var restSeconds: Int = 120
+    /// Items sharing a group number are a superset.
+    var supersetGroup: Int?
+
+    init(exercise: Exercise, order: Int) {
+        self.exercise = exercise
+        self.order = order
+        self.restSeconds = exercise.defaultRestSeconds
+    }
+
+    var repRangeLabel: String { repLow == repHigh ? "\(repLow)" : "\(repLow)–\(repHigh)" }
+}
+
+@Model
+final class Workout {
+    var name: String = "Workout"
+    var startedAt: Date = Date()
+    var endedAt: Date?
+    var notes: String = ""
+    var routine: Routine?
+    @Relationship(deleteRule: .cascade, inverse: \WorkoutExercise.workout)
+    var exercises: [WorkoutExercise]? = []
+
+    init(name: String, routine: Routine? = nil) {
+        self.name = name
+        self.routine = routine
+        self.startedAt = Date()
+    }
+
+    var ordered: [WorkoutExercise] { (exercises ?? []).sorted { $0.order < $1.order } }
+
+    var completedSets: [SetEntry] { ordered.flatMap { $0.completedSets } }
+
+    var volume: Double {
+        completedSets.filter { $0.kind.counts }.reduce(0) { $0 + $1.weight * Double($1.reps) }
+    }
+
+    var duration: TimeInterval { (endedAt ?? Date()).timeIntervalSince(startedAt) }
+
+    var prs: [PersonalRecord] {
+        ordered.flatMap { $0.orderedSets.flatMap { $0.records ?? [] } }
+    }
+}
+
+@Model
+final class WorkoutExercise {
+    var workout: Workout?
+    var exercise: Exercise?
+    var order: Int = 0
+    var supersetGroup: Int?
+    var restSeconds: Int = 120
+    var repLow: Int?
+    var repHigh: Int?
+    var targetRPE: Double?
+    var notes: String = ""
+    @Relationship(deleteRule: .cascade, inverse: \SetEntry.workoutExercise)
+    var sets: [SetEntry]? = []
+
+    init(exercise: Exercise, order: Int) {
+        self.exercise = exercise
+        self.order = order
+        self.restSeconds = exercise.defaultRestSeconds
+    }
+
+    var name: String { exercise?.name ?? "Exercise" }
+    var orderedSets: [SetEntry] { (sets ?? []).sorted { $0.index < $1.index } }
+    var completedSets: [SetEntry] { orderedSets.filter(\.isCompleted) }
+    var nextOpenSet: SetEntry? { orderedSets.first { !$0.isCompleted } }
+    var isDone: Bool { !orderedSets.isEmpty && orderedSets.allSatisfy(\.isCompleted) }
+
+    var targetLabel: String? {
+        guard let lo = repLow, let hi = repHigh else { return nil }
+        var s = lo == hi ? "\(lo) reps" : "\(lo)–\(hi) reps"
+        if let r = targetRPE { s += " @ \(RPE.format(r))" }
+        return s
+    }
+
+    /// The same exercise in the most recent finished workout (not this one).
+    var previousSession: WorkoutExercise? {
+        exercise?.finishedSessions.first { $0.workout !== workout }
+    }
+
+    /// Working-set number (warmups not counted), 1-based, for display.
+    func workingNumber(of set: SetEntry) -> Int? {
+        guard set.kind != .warmup else { return nil }
+        let working = orderedSets.filter { $0.kind != .warmup }
+        return (working.firstIndex { $0 === set } ?? 0) + 1
+    }
+}
+
+@Model
+final class SetEntry {
+    var workoutExercise: WorkoutExercise?
+    var index: Int = 0
+    var kindRaw: String = SetKind.working.rawValue
+    var weight: Double = 0
+    var reps: Int = 0
+    var rpe: Double?
+    /// Non-nil means ticked. This timestamp is the event that drives the right pane.
+    var completedAt: Date?
+    @Relationship(deleteRule: .cascade, inverse: \PersonalRecord.setEntry)
+    var records: [PersonalRecord]? = []
+
+    init(index: Int, kind: SetKind = .working, weight: Double = 0, reps: Int = 0, rpe: Double? = nil) {
+        self.index = index
+        self.kindRaw = kind.rawValue
+        self.weight = weight
+        self.reps = reps
+        self.rpe = rpe
+    }
+
+    var kind: SetKind {
+        get { SetKind(rawValue: kindRaw) ?? .working }
+        set { kindRaw = newValue.rawValue }
+    }
+    var isCompleted: Bool { completedAt != nil }
+    var e1RM: Double { Lift.e1RM(weight: weight, reps: reps, rpe: rpe) }
+    var label: String { "\(Units.format(weight)) × \(reps)" }
+}
+
+@Model
+final class PersonalRecord {
+    var exercise: Exercise?
+    var setEntry: SetEntry?
+    var kindRaw: String = PRKind.e1RM.rawValue
+    var value: Double = 0
+    var weight: Double = 0
+    var reps: Int = 0
+    var achievedAt: Date = Date()
+
+    init(exercise: Exercise, set: SetEntry, kind: PRKind, value: Double) {
+        self.exercise = exercise
+        self.setEntry = set
+        self.kindRaw = kind.rawValue
+        self.value = value
+        self.weight = set.weight
+        self.reps = set.reps
+        self.achievedAt = set.completedAt ?? Date()
+    }
+
+    var kind: PRKind { PRKind(rawValue: kindRaw) ?? .e1RM }
+}
