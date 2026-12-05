@@ -26,7 +26,7 @@ That's how I want to work as an FDE:
 - **Turn what you see into decisions.** I made every product call and kept a written list of what I cut and why.
 - **Close the loop in hours, not sprints.** Much of v1 came straight from notes taken between sets (see [Built from the gym floor](#built-from-the-gym-floor)).
 
-I built it with Claude Code as my engineering partner. The observations, pain points, decisions and scope cuts are mine, and my engineering background let me direct and review the build. Most of the Swift was written by Claude under my direction. Going from "this is annoying mid-set" to a working fix that fast is the forward deployed loop I want to run for customers.
+I built it with Claude Code as a tool, the way any engineer uses their stack. The observations, pain points, decisions and scope cuts are mine. Going from "this is annoying mid-set" to a working fix that fast is the forward deployed loop I want to run for customers.
 
 ## Built from the gym floor
 
