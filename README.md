@@ -1,5 +1,7 @@
 # LiftLog
 
+[![Tests](https://github.com/SaiNissankula/LiftLog/actions/workflows/tests.yml/badge.svg)](https://github.com/SaiNissankula/LiftLog/actions/workflows/tests.yml)
+
 A strength-training logger built for a foldable phone. When the phone is open, the left half is your workout log and the right half shows whatever you need at that moment. An Apple Watch app lets you tick sets and run rest without touching the phone.
 
 <p>
@@ -150,7 +152,7 @@ In a Debug build, the `-demo` launch argument seeds four weeks of history and st
 
 Debug builds keep data on the device, so a free Apple account can run them. The Release configuration turns on iCloud sync and needs a paid developer team.
 
-The **LiftLogTests** target has 41 unit tests covering the lifting math, auto-fill, left/right sets, carries, PRs and Strong/Hevy import and export. Run them with ⌘U in Xcode.
+The **LiftLogTests** target has 41 unit tests covering the lifting math, auto-fill, left/right sets, carries, PRs and Strong/Hevy import and export. Run them with ⌘U in Xcode. GitHub Actions runs them on every pull request and every push to main.
 
 ## Business model
 
