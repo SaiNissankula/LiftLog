@@ -30,6 +30,21 @@ I mapped a normal session in five moments: **set up → lift → rest → load t
 | **Load the next set** | Plate math happens in your head. Last session's numbers are on another screen. | Mental math between heavy sets causes mistakes. |
 | **Throughout** | Taps feel flat, with almost no haptic or sound feedback, and screen changes are abrupt. | In a noisy gym, without looking closely, you need confirmation that a tap registered. |
 
+## Living in the user's shoes: what you do in parallel
+
+The insight that shaped the layout: between sets, a lifter isn't doing one thing. In the 90 seconds of rest I'm usually doing four or five at once:
+
+| In parallel during a set or rest | Where it lives in LiftLog |
+|---|---|
+| Logging the set I just did, maybe fixing reps or adding RPE | Left pane, always editable |
+| Watching the rest clock | Bottom of the right pane, auto-switches on tick |
+| Checking what I did last time | Right pane, "Last time", one tap |
+| Working out plates for the next set | Right pane, auto-shown before barbell sets |
+| Skipping a song | Apple Music card in the dashboard |
+| Glancing at how far through the workout I am | Dashboard: sets done, time, muscles hit |
+
+Strong and Hevy stack these jobs as screens and popups, so each one hides the others. A foldable can show them side by side. So the rule became: **each parallel job gets a permanent place, and nothing covers the log.** The left pane is what you do; the right pane is what you need to know. The top of the right pane never changes (the whole workout); the bottom follows the moment (the next thing you need). Folded or on a regular iPhone, the same jobs collapse into the strip at the top instead of a popup.
+
 ## What I decided
 
 **1. Two panes when wide, never one stretched layout.** Open and held wide, the screen splits at the fold. The log stays on the left. No control crosses the fold, and every screen follows that rule, including home, history and settings.
@@ -102,9 +117,32 @@ Debug builds keep data on the device, so a free Apple account can run them. The 
 
 ## Business model
 
-A one-time **$2.99**, no subscription, no ads, no data collection. I'm not optimizing for revenue: the goal is a tool I'd pay for myself, priced so nobody has to think about it. The App Store kit (listing copy, privacy policy, screenshots and the steps to submit) is in [`docs/app-store.md`](docs/app-store.md).
+A one-time **$2.99**, no subscription, no ads, no data collection. The goal is a tool I'd pay for myself, priced so nobody has to think about it. The App Store kit (listing copy, privacy policy, screenshots, steps to submit) is in [`docs/app-store.md`](docs/app-store.md).
 
 Technically it's been profitable since the first idea: the whole build cost one $20 Claude plan. The real break-even is the $99/year Apple developer fee, about 40 sales.
+
+### Revenue hypotheses (unvalidated, open question)
+
+The core logger stays cheap and one-time. If there's a business here, my guess is it sits next to the logger, not inside it:
+
+- **Paid programs or coaching** as optional add-ons. The log already knows your lifts, so a program can start at the right weights.
+- **AI help** for programming or form feedback, as a subscription only for people who want it. It has real running costs, so a subscription is honest there.
+- **Leads and referrals** to gyms, coaches or equipment, from users who opt in.
+
+None of these are tested. The first thing I'd measure is whether people who import their Strong or Hevy history stay past four weeks, because without retention none of the above matters.
+
+## My thesis: small, polished, cheap apps will undercut basic subscriptions
+
+A lot of popular apps charge $5–10 a month for what is basically a well-designed CRUD app: a log, a timer, some charts. With AI-assisted building, one person with a clear point of view can ship something as polished in days, and sell it once for a few dollars. I think that squeezes subscription apps whose value is mostly the UI.
+
+Where I could be wrong:
+
+- **Distribution beats product.** Strong and Hevy have years of App Store ranking, reviews and social features. Building is now cheap; getting found isn't.
+- **Maintenance is a subscription in disguise.** Every iOS release, new device and bug report costs time. One-time pricing doesn't fund that forever.
+- **Sync and servers cost money.** iCloud keeps this free for now. Anything social, web or AI-backed needs servers and recurring revenue.
+- **Trust and longevity.** People put years of training history into these apps. A solo app has to prove it will still be around, which is why CSV export in and out was non-negotiable.
+
+So the honest version of the thesis: AI makes the *product* cheap, which shifts the moat to distribution, trust and the parts that really do cost money to run. That's what subscriptions should be for.
 
 ## Status
 
