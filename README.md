@@ -39,7 +39,7 @@ The insight that shaped the layout: between sets, a lifter isn't doing one thing
 | Logging the set I just did, maybe fixing reps or adding RPE | Left pane, always editable |
 | Watching the rest clock | Bottom of the right pane, auto-switches on tick |
 | Checking what I did last time | Right pane, "Last time", one tap |
-| Working out what to load or grab next | Right pane: plates for barbells and plate-loaded machines, a picture of the dumbbells or kettlebells for bell work |
+| Working out what to load or grab next | Right pane: plates for barbells and plate-loaded machines, the dumbbells or kettlebells to grab, or the weight stack with the pin in place for cables and machines |
 | Skipping a song | Apple Music card in the dashboard |
 | Glancing at how far through the workout I am | Dashboard: sets done, time, muscles hit |
 

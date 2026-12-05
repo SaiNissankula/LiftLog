@@ -116,6 +116,10 @@ enum DemoData {
             session.contextExpanded = true
         case "picker":
             session.picking = true
+        case "stack":
+            if let tri = session.workout?.ordered.first(where: { $0.name == "Triceps Pushdown" }) {
+                session.startNext(tri)
+            }
         case "summary":
             for we in session.workout?.ordered ?? [] {
                 for s in we.orderedSets { s.weight += 5; session.tick(s) }

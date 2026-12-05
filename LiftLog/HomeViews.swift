@@ -544,6 +544,11 @@ struct ExerciseEditor: View {
                 if exercise.equipment == .machine {
                     Toggle("Loaded with plates", isOn: $exercise.plateLoaded)
                 }
+                if exercise.usesStack {
+                    Stepper("Stack plates \(Units.format(exercise.stackIncrement)) \(Units.symbol)",
+                            value: Binding(get: { exercise.stackIncrement }, set: { exercise.stackStep = $0 }),
+                            in: 1...50, step: Units.current == .lb ? 2.5 : 1.25)
+                }
                 if exercise.equipment == .barbell || exercise.usesPlates {
                     Stepper("\(exercise.equipment == .barbell ? "Bar" : "Sled") \(Units.format(exercise.barWeight)) \(Units.symbol)",
                             value: $exercise.barWeight, in: 0...200, step: Units.current.smallestJump)

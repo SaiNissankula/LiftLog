@@ -37,6 +37,8 @@ nonisolated enum WeightUnit: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var smallestJump: Double { self == .lb ? 5 : 2.5 }
     var defaultBar: Double { self == .lb ? 45 : 20 }
+    /// The usual plate in a pin-loaded weight stack.
+    var stackStep: Double { self == .lb ? 10 : 5 }
     var defaultPlates: [PlateSpec] {
         switch self {
         case .lb: [45, 35, 25, 10, 5, 2.5].map { PlateSpec(size: $0, pairs: $0 == 45 ? 4 : 2) }

@@ -366,13 +366,98 @@ struct LoadCard: View {
             PlateLoaderCard(we: we, big: big)
         } else if let ex = we.exercise, ex.usesHandWeights {
             HandWeightCard(we: we, exercise: ex, big: big)
+        } else if let ex = we.exercise, ex.usesStack {
+            StackCard(we: we, exercise: ex, big: big)
         } else if fallback {
-            Text("\(we.name) isn't loaded with plates or bells. Set the weight on the stack.")
+            Text("\(we.name) is a bodyweight move. Nothing to load.")
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(14)
                 .background(Color(.tertiarySystemFill).opacity(0.6), in: .rect(cornerRadius: 14))
         }
+    }
+}
+
+/// A pin-loaded weight stack, like on a cable or selectorized machine, pinned at the set's weight.
+struct StackCard: View {
+    let we: WorkoutExercise
+    let exercise: Exercise
+    let big: Bool
+
+    private var weight: Double { we.nextOpenSet?.weight ?? we.orderedSets.last?.weight ?? 0 }
+    private var step: Double { exercise.stackIncrement }
+    /// Plate the pin goes in, counted from the top (1 = lightest).
+    private var pinPlate: Int { max(1, Int((weight / step).rounded(.down))) }
+    private var extra: Double { weight - Double(pinPlate) * step }
+
+    var body: some View {
+        let shown = big ? 14 : 9
+        // Keep the pin visible: show a window of plates around it.
+        let first = max(1, min(pinPlate - shown / 2, pinPlate - 1))
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Weight stack").font(.headline)
+                Spacer()
+                Text("Pin at \(Units.format(Double(pinPlate) * step))")
+                    .font(.headline.monospacedDigit())
+                    .foregroundStyle(Color.liftGreen)
+            }
+            HStack(alignment: .top, spacing: 14) {
+                VStack(spacing: 3) {
+                    ForEach(first..<(first + shown), id: \.self) { n in
+                        plate(n)
+                    }
+                }
+                .frame(maxWidth: big ? 260 : 200)
+                .padding(6)
+                .background(Color.primary.opacity(0.08), in: .rect(cornerRadius: 8))
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text(Units.format(weight))
+                            .font(.system(size: big ? 48 : 36, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                            .minimumScaleFactor(0.6)
+                        Text(Units.symbol).foregroundStyle(.secondary)
+                    }
+                    .lineLimit(1)
+                    if weight > 0, extra > 0.01 {
+                        Text("+ \(Units.format(extra)) add-on")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.orange)
+                    }
+                    Text("\(Units.format(step)) \(Units.symbol) plates")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(Color(.tertiarySystemFill).opacity(0.6), in: .rect(cornerRadius: 14))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Weight stack, pin at \(Units.format(Double(pinPlate) * step)) \(Units.symbol)")
+    }
+
+    private func plate(_ n: Int) -> some View {
+        let lifted = n <= pinPlate && weight > 0
+        let isPin = n == pinPlate && weight > 0
+        return HStack(spacing: 6) {
+            Text(Units.format(Double(n) * step))
+                .font(.caption2.weight(isPin ? .heavy : .medium).monospacedDigit())
+                .foregroundStyle(isPin ? Color.black : .secondary)
+                .frame(width: 34, alignment: .trailing)
+            RoundedRectangle(cornerRadius: 3)
+                .fill(lifted ? Color.liftGreen.opacity(isPin ? 1 : 0.45) : Color.gray.opacity(0.35))
+                .frame(height: big ? 14 : 10)
+                .overlay(alignment: .trailing) {
+                    if isPin {
+                        Capsule().fill(Color.primary)
+                            .frame(width: big ? 34 : 26, height: big ? 6 : 5)
+                            .offset(x: big ? 20 : 16)
+                    }
+                }
+        }
+        .padding(.horizontal, 2)
+        .background(isPin ? Color.liftGreen.opacity(0.35) : .clear, in: .rect(cornerRadius: 4))
     }
 }
 

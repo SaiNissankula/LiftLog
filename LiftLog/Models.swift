@@ -67,6 +67,8 @@ final class Exercise {
     var unilateral: Bool = false
     /// Short rest between the left and right side. 0 goes straight to the other side.
     var sideRestSeconds: Int = 20
+    /// Pin-loaded machines and cables: weight per plate in the stack. 0 means the unit's default.
+    var stackStep: Double = 0
     var trackingRaw: String = Tracking.reps.rawValue
     var defaultRestSeconds: Int = 120
     var notes: String = ""
@@ -111,6 +113,9 @@ final class Exercise {
 
     var usesPlates: Bool { (equipment == .barbell && barWeight > 0) || (equipment == .machine && plateLoaded) }
     var usesHandWeights: Bool { equipment.isHandWeight }
+    /// A pin-selected weight stack: cables, and machines not loaded with plates.
+    var usesStack: Bool { equipment == .cable || (equipment == .machine && !plateLoaded) }
+    var stackIncrement: Double { stackStep > 0 ? stackStep : Units.current.stackStep }
 
     /// How many of the logged weight you lift at once. Weight for dumbbells and kettlebells is per
     /// bell, so a pair counts twice toward volume.
