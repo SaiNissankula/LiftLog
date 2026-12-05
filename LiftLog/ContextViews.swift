@@ -54,6 +54,7 @@ struct ContextPane: View {
         HStack(spacing: 8) {
             ForEach(Array(([nil] + PanePin.allCases.map { Optional($0) }).enumerated()), id: \.offset) { _, p in
                 Button {
+                    Feedback.select()
                     session.pin = p
                 } label: {
                     Text(p?.title ?? "Auto")

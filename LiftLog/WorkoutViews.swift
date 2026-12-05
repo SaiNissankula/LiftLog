@@ -30,12 +30,27 @@ struct WorkoutView: View {
 
                 if wide {
                     Color.clear.frame(width: split.gap)
-                    ContextPane(wide: true)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .background(Color(.secondarySystemBackground))
+                    Group {
+                        if session.picking {
+                            ExercisePicker(onClose: { session.picking = false }) { session.add(exercises: $0) }
+                                .transition(.move(edge: .trailing).combined(with: .opacity))
+                        } else {
+                            ContextPane(wide: true)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color(.secondarySystemBackground))
                 }
             }
             .animation(.snappy, value: session.contextExpanded)
+            .animation(.snappy, value: session.picking)
+            // One column: the picker is a full-height sheet. Wide: it lives in the right pane.
+            .sheet(isPresented: Binding(get: { session.picking && !wide },
+                                        set: { if !$0 { session.picking = false } })) {
+                ExercisePicker(onClose: { session.picking = false }) { session.add(exercises: $0) }
+                    .presentationDetents([.large])
+                    .presentationDragIndicator(.visible)
+            }
         }
     }
 
@@ -55,7 +70,6 @@ struct WorkoutView: View {
 struct LogPane: View {
     @Environment(WorkoutSession.self) private var session
     let wide: Bool
-    @State private var showPicker = false
     @State private var confirmDiscard = false
 
     var body: some View {
@@ -69,7 +83,8 @@ struct LogPane: View {
                                 .id(we.persistentModelID)
                         }
                         Button {
-                            showPicker = true
+                            Feedback.tap()
+                            session.picking = true
                         } label: {
                             Label("Add exercise", systemImage: "plus")
                                 .frame(maxWidth: .infinity)
@@ -90,10 +105,7 @@ struct LogPane: View {
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                BottomBar(showPicker: $showPicker)
-            }
-            .sheet(isPresented: $showPicker) {
-                ExercisePicker { session.add(exercises: $0) }
+                BottomBar()
             }
             .confirmationDialog("Discard this workout?", isPresented: $confirmDiscard, titleVisibility: .visible) {
                 Button("Discard workout", role: .destructive) { session.discard() }
@@ -118,7 +130,6 @@ struct LogPane: View {
 /// Primary actions live bottom-left in every layout, so the thumb finds Tick without looking.
 struct BottomBar: View {
     @Environment(WorkoutSession.self) private var session
-    @Binding var showPicker: Bool
 
     var body: some View {
         HStack(spacing: 10) {
@@ -145,19 +156,19 @@ struct BottomBar: View {
                 .tint(.liftGreen)
                 .foregroundStyle(.black)
             } else {
-                Button { showPicker = true } label: {
+                Button { Feedback.tap(); session.picking = true } label: {
                     Label("Add exercise", systemImage: "plus")
                         .padding(.vertical, 10)
                 }
                 .buttonStyle(.borderedProminent)
             }
             Spacer(minLength: 4)
-            Button { showPicker = true } label: {
+            Button { Feedback.tap(); session.picking = true } label: {
                 Image(systemName: "plus").padding(6)
             }
             .buttonStyle(.bordered)
             .accessibilityLabel("Add exercise")
-            Button("Finish") { session.finish() }
+            Button("Finish") { Feedback.tap(); session.finish() }
                 .buttonStyle(.bordered)
                 .fontWeight(.semibold)
         }
@@ -205,6 +216,7 @@ struct ExerciseCard: View {
                 SetRow(set: s, we: we)
             }
             Button {
+                Feedback.tap()
                 session.addSet(to: we)
             } label: {
                 Label("Add set", systemImage: "plus")
@@ -305,7 +317,7 @@ struct SetRow: View {
     private var kindMenu: some View {
         Menu {
             ForEach(SetKind.allCases) { k in
-                Button(k.label) { set.kind = k }
+                Button(k.label) { Feedback.select(); set.kind = k }
             }
             Divider()
             Button("Delete set", role: .destructive) { session.delete(set) }
@@ -338,6 +350,7 @@ struct SetRow: View {
     private var previousButton: some View {
         Button {
             if let p = previous {
+                Feedback.select()
                 set.weight = p.weight
                 set.reps = p.reps
                 set.rpe = p.rpe
@@ -361,9 +374,9 @@ struct SetRow: View {
 
     private var rpeMenu: some View {
         Menu {
-            Button("None") { set.rpe = nil }
+            Button("None") { Feedback.select(); set.rpe = nil }
             ForEach(RPE.values.reversed(), id: \.self) { v in
-                Button(RPE.format(v)) { set.rpe = v }
+                Button(RPE.format(v)) { Feedback.select(); set.rpe = v }
             }
         } label: {
             Text(set.rpe.map(RPE.format) ?? "–")

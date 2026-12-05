@@ -46,6 +46,8 @@ final class WorkoutSession {
     var prBanner: PRBanner?
     /// Closed / tall layout: the full context view is slid over the log.
     var contextExpanded = false
+    /// The exercise picker is open: a sheet in one column, the right pane when wide.
+    var picking = false
 
     @ObservationIgnored let context: ModelContext
     @ObservationIgnored private var restTask: Task<Void, Never>?
@@ -109,6 +111,7 @@ final class WorkoutSession {
     }
 
     func keepTraining() {
+        Feedback.tap()
         contextExpanded = false
         if let c = current ?? workout?.ordered.first(where: { !$0.isDone }) {
             pane = .preSet(c)
@@ -121,6 +124,7 @@ final class WorkoutSession {
 
     /// Saves the workout: unticked sets and exercises with nothing logged are dropped.
     func save() {
+        Feedback.success()
         guard let w = workout else { return }
         for we in w.ordered {
             for s in we.orderedSets where !s.isCompleted { context.delete(s) }
@@ -132,6 +136,7 @@ final class WorkoutSession {
     }
 
     func discard() {
+        Feedback.destructive()
         if let w = workout { context.delete(w) }
         try? context.save()
         reset()
@@ -208,6 +213,7 @@ final class WorkoutSession {
     }
 
     func addWarmups(to we: WorkoutExercise) {
+        Feedback.tap()
         guard let first = we.orderedSets.first(where: { $0.kind != .warmup }), first.weight > 0 else { return }
         let ramp = Lift.warmupRamp(to: first.weight, bar: we.exercise?.barWeight ?? 0,
                                    step: Units.current.smallestJump)
@@ -222,11 +228,13 @@ final class WorkoutSession {
     }
 
     func delete(_ set: SetEntry) {
+        Feedback.destructive()
         context.delete(set)
         try? context.save()
     }
 
     func remove(_ we: WorkoutExercise) {
+        Feedback.destructive()
         if current === we { current = nil }
         if case .preSet(let p) = pane, p === we { pane = .idle }
         context.delete(we)
@@ -238,6 +246,7 @@ final class WorkoutSession {
     }
 
     func move(_ we: WorkoutExercise, by delta: Int) {
+        Feedback.tap()
         guard let list = workout?.ordered, let i = list.firstIndex(where: { $0 === we }) else { return }
         let j = i + delta
         guard list.indices.contains(j) else { return }
@@ -248,6 +257,7 @@ final class WorkoutSession {
 
     /// Links this exercise with the next one into a superset (or unlinks it).
     func toggleSuperset(_ we: WorkoutExercise) {
+        Feedback.tap()
         guard let list = workout?.ordered, let i = list.firstIndex(where: { $0 === we }) else { return }
         if we.supersetGroup != nil {
             let g = we.supersetGroup
@@ -275,7 +285,7 @@ final class WorkoutSession {
             set.reps = prev.reps
         }
         pin = nil
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        Feedback.setTicked()
         checkPR(set, in: we)
         try? context.save()
 
@@ -313,6 +323,7 @@ final class WorkoutSession {
 
     func untick(_ set: SetEntry) {
         set.completedAt = nil
+        Feedback.setUnticked()
         for r in set.records ?? [] { context.delete(r) }
         try? context.save()
     }
@@ -327,6 +338,7 @@ final class WorkoutSession {
     }
 
     func startNext(_ we: WorkoutExercise) {
+        Feedback.tap()
         current = we
         pane = .preSet(we)
         contextExpanded = false
@@ -373,7 +385,7 @@ final class WorkoutSession {
             }
         }
         guard !lines.isEmpty else { return }
-        UINotificationFeedbackGenerator().notificationOccurred(.success)
+        Feedback.personalRecord()
         let banner = PRBanner(exercise: ex.name, lines: lines)
         prBanner = banner
         bannerTask?.cancel()
@@ -397,6 +409,7 @@ final class WorkoutSession {
     }
 
     func adjustRest(by seconds: Int) {
+        Feedback.tap()
         guard let end = restEndsAt else { return }
         let newEnd = max(Date().addingTimeInterval(1), end.addingTimeInterval(TimeInterval(seconds)))
         restEndsAt = newEnd
@@ -409,6 +422,7 @@ final class WorkoutSession {
     }
 
     func skipRest() {
+        Feedback.tap()
         stopRest()
         if case .resting(let we) = pane { pane = .preSet(we) }
     }
@@ -417,6 +431,14 @@ final class WorkoutSession {
         restTask?.cancel()
         guard let end = restEndsAt else { return }
         restTask = Task { [weak self] in
+            // Beep on each of the last three seconds, then the chime.
+            for mark in [3.0, 2.0, 1.0] {
+                let wait = end.timeIntervalSinceNow - mark
+                guard wait > -0.5 else { continue }
+                if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+                guard !Task.isCancelled else { return }
+                Feedback.countdown()
+            }
             let delay = end.timeIntervalSinceNow
             if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
             guard !Task.isCancelled else { return }
@@ -426,7 +448,7 @@ final class WorkoutSession {
 
     private func restTimerEnded() {
         stopRest()
-        UINotificationFeedbackGenerator().notificationOccurred(.warning)
+        Feedback.restDone()
         if case .resting(let we) = pane { pane = .preSet(we) }
     }
 
@@ -465,7 +487,7 @@ final class WorkoutSession {
         let content = UNMutableNotificationContent()
         content.title = "Rest over"
         content.body = target.isEmpty ? label : "\(label): \(target)"
-        content.sound = .default
+        content.sound = UNNotificationSound(named: UNNotificationSoundName("done.wav"))
         content.interruptionLevel = .timeSensitive
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, end.timeIntervalSinceNow), repeats: false)
         center.add(UNNotificationRequest(identifier: "rest", content: content, trigger: trigger))

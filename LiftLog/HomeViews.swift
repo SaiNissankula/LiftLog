@@ -199,7 +199,8 @@ struct RoutinesView: View {
             }
         } detail: {
             if let r = selection {
-                RoutineEditor(routine: r)
+                NavigationStack { RoutineEditor(routine: r) }
+                    .id(r.persistentModelID)
             } else {
                 ContentUnavailableView("Pick a routine", systemImage: "list.bullet.rectangle")
             }
@@ -244,8 +245,8 @@ struct RoutineEditor: View {
         }
         .navigationTitle(routine.name)
         .toolbar { EditButton() }
-        .sheet(isPresented: $showPicker) {
-            ExercisePicker { picked in
+        .navigationDestination(isPresented: $showPicker) {
+            ExercisePicker(onClose: { showPicker = false }) { picked in
                 var order = (routine.orderedItems.last?.order ?? -1) + 1
                 for ex in picked {
                     let item = RoutineExercise(exercise: ex, order: order)
@@ -255,6 +256,7 @@ struct RoutineEditor: View {
                 }
                 try? context.save()
             }
+            .toolbar(.hidden, for: .navigationBar)
         }
     }
 }
@@ -404,12 +406,14 @@ struct WorkoutDetail: View {
 
 struct SettingsView: View {
     @AppStorage("unit") private var unit: WeightUnit = .lb
+    @AppStorage("sounds") private var sounds = true
+    @AppStorage("haptics") private var haptics = true
     @State private var plates: [PlateSpec] = PlateInventory.plates
 
     var body: some View {
         NavigationSplitView {
             List {
-                NavigationLink("Units and plates") { unitsForm }
+                NavigationLink("Units, plates and feedback") { unitsForm }
                 NavigationLink("Exercises") { ExerciseLibrary() }
             }
             .navigationTitle("Settings")
@@ -427,6 +431,12 @@ struct SettingsView: View {
                     .pickerStyle(.segmented)
                 } footer: {
                     Text("Switching units relabels numbers; it does not convert logged weights.")
+                }
+                Section {
+                    Toggle("Sounds", isOn: $sounds)
+                    Toggle("Haptics", isOn: $haptics)
+                } footer: {
+                    Text("Sounds follow the silent switch and play over your music.")
                 }
                 Section {
                     ForEach($plates) { $p in
@@ -531,79 +541,286 @@ struct ExerciseEditor: View {
 }
 
 /// Tall-first sheet: search, tap to select several, add.
+/// One screen to add exercises: tap rows to select (numbered in the order they will be added),
+/// then the big Add button at the bottom. Typing a name that does not exist offers to create it
+/// right there. Used as a sheet in one column and inside the right pane when wide.
 struct ExercisePicker: View {
     @Environment(\.modelContext) private var context
-    @Environment(\.dismiss) private var dismiss
     @Query(sort: \Exercise.name) private var exercises: [Exercise]
     @State private var search = ""
+    @State private var muscle: String? = nil
     @State private var picked: [Exercise] = []
-    @State private var creating: Exercise?
-    @State private var lastCreated: Exercise?
+    @FocusState private var searchFocused: Bool
+    var title = "Add exercises"
+    var onClose: () -> Void
     let onPick: ([Exercise]) -> Void
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 0) {
+            header
+            searchBar
+            muscleChips
+            Divider()
             List {
-                ForEach(groups, id: \.0) { muscle, list in
-                    Section(muscle) {
-                        ForEach(list) { ex in
-                            Button {
-                                if let i = picked.firstIndex(where: { $0 === ex }) { picked.remove(at: i) }
-                                else { picked.append(ex) }
-                            } label: {
-                                HStack {
-                                    VStack(alignment: .leading) {
-                                        Text(ex.name).foregroundStyle(.primary)
-                                        Text(ex.equipment.label).font(.caption).foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    if let i = picked.firstIndex(where: { $0 === ex }) {
-                                        Text("\(i + 1)")
-                                            .font(.caption.bold())
-                                            .frame(width: 24, height: 24)
-                                            .background(Color.liftGreen, in: .circle)
-                                            .foregroundStyle(.black)
-                                    }
-                                }
-                            }
-                            .tint(.primary)
-                        }
+                if let name = newName {
+                    Section {
+                        createRow(name)
+                            .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                    }
+                }
+                if search.isEmpty && muscle == nil && !recent.isEmpty {
+                    Section("Recent") {
+                        ForEach(recent) { row($0) }
+                    }
+                }
+                ForEach(groups, id: \.0) { group, list in
+                    Section(group) {
+                        ForEach(list) { row($0) }
                     }
                 }
             }
-            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always))
-            .navigationTitle("Add exercises")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(picked.isEmpty ? "Add" : "Add (\(picked.count))") {
-                        onPick(picked)
-                        dismiss()
-                    }
-                    .disabled(picked.isEmpty)
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.immediately)
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { addBar }
+    }
+
+    // MARK: Pieces
+
+    private var header: some View {
+        HStack {
+            Button("Cancel") {
+                Feedback.tap()
+                onClose()
+            }
+            Spacer()
+            Text(title).font(.headline)
+            Spacer()
+            // Mirrors Cancel so the title stays centred.
+            Button("Cancel") {}.hidden()
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 14)
+        .padding(.bottom, 8)
+    }
+
+    private var searchBar: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField("Search or type a new exercise", text: $search)
+                .focused($searchFocused)
+                .submitLabel(.done)
+                .autocorrectionDisabled()
+            if !search.isEmpty {
+                Button {
+                    search = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                 }
-                ToolbarItem(placement: .bottomBar) {
-                    Button {
-                        let ex = Exercise(name: search, equipment: .barbell, primary: ["Other"], isCustom: true)
-                        ex.barWeight = Units.current.defaultBar
-                        context.insert(ex)
-                        lastCreated = ex
-                        creating = ex
-                    } label: { Label("New exercise", systemImage: "plus") }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 12))
+        .padding(.horizontal, 16)
+    }
+
+    private var muscleChips: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                chip("All", selected: muscle == nil) { muscle = nil }
+                ForEach(muscleNames, id: \.self) { m in
+                    chip(m, selected: muscle == m) { muscle = (muscle == m ? nil : m) }
                 }
             }
-            .sheet(item: $creating, onDismiss: {
-                if let ex = lastCreated, ex.modelContext != nil, !ex.name.isEmpty, !picked.contains(where: { $0 === ex }) {
-                    picked.append(ex)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    private func chip(_ label: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            Feedback.select()
+            action()
+        } label: {
+            Text(label)
+                .font(.subheadline.weight(selected ? .semibold : .regular))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(selected ? Color.liftGreen : Color(.tertiarySystemFill), in: .capsule)
+                .foregroundStyle(selected ? Color.black : Color.primary)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func row(_ ex: Exercise) -> some View {
+        let n = picked.firstIndex { $0 === ex }
+        return Button {
+            toggle(ex)
+        } label: {
+            HStack(spacing: 12) {
+                ZStack {
+                    Circle()
+                        .strokeBorder(n == nil ? Color.secondary.opacity(0.5) : Color.liftGreen, lineWidth: 2)
+                    if let n {
+                        Circle().fill(Color.liftGreen)
+                        Text("\(n + 1)").font(.subheadline.bold()).foregroundStyle(.black)
+                    }
                 }
-            }) { ExerciseEditor(exercise: $0) }
+                .frame(width: 28, height: 28)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(ex.name).font(.body.weight(n == nil ? .regular : .semibold))
+                    Text(subtitle(ex)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .listRowBackground(n == nil ? Color.clear : Color.liftGreen.opacity(0.12))
+        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+    }
+
+    private func createRow(_ name: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "plus.circle.fill")
+                .font(.title2)
+                .foregroundStyle(Color.liftGreen)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Create \u{201C}\(name)\u{201D}").font(.body.weight(.semibold))
+                Text("Pick the equipment to create and select it").font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            Menu {
+                ForEach(Equipment.allCases) { eq in
+                    Button(eq.label) { create(name, eq) }
+                }
+            } label: {
+                Text("Create")
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(Color.liftGreen, in: .capsule)
+                    .foregroundStyle(.black)
+            }
         }
     }
 
+    /// The one place to commit: always visible, says exactly what will happen.
+    private var addBar: some View {
+        VStack(spacing: 8) {
+            if !picked.isEmpty {
+                ScrollView(.horizontal) {
+                    HStack(spacing: 6) {
+                        ForEach(Array(picked.enumerated()), id: \.element.persistentModelID) { i, ex in
+                            Button {
+                                toggle(ex)
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Text("\(i + 1). \(ex.name)").lineLimit(1)
+                                    Image(systemName: "xmark").font(.caption2.bold())
+                                }
+                                .font(.caption)
+                                .padding(.horizontal, 10).padding(.vertical, 5)
+                                .background(Color(.tertiarySystemFill), in: .capsule)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                }
+                .scrollIndicators(.hidden)
+            }
+            Button {
+                Feedback.success()
+                onPick(picked)
+                onClose()
+            } label: {
+                Text(addLabel)
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.liftGreen)
+            .foregroundStyle(.black)
+            .disabled(picked.isEmpty)
+            .padding(.horizontal, 16)
+        }
+        .padding(.top, 10)
+        .padding(.bottom, 10)
+        .background(.bar)
+    }
+
+    private var addLabel: String {
+        switch picked.count {
+        case 0: "Tap exercises to select"
+        case 1: "Add 1 exercise"
+        default: "Add \(picked.count) exercises"
+        }
+    }
+
+    // MARK: Logic
+
+    private func toggle(_ ex: Exercise) {
+        Feedback.select()
+        withAnimation(.snappy(duration: 0.2)) {
+            if let i = picked.firstIndex(where: { $0 === ex }) { picked.remove(at: i) }
+            else { picked.append(ex) }
+        }
+    }
+
+    private func create(_ name: String, _ eq: Equipment) {
+        let ex = Exercise(name: name, equipment: eq, primary: [muscle ?? "Other"], isCustom: true)
+        ex.barWeight = eq == .barbell ? Units.current.defaultBar : 0
+        context.insert(ex)
+        try? context.save()
+        search = ""
+        searchFocused = false
+        toggle(ex)
+    }
+
+    private var trimmed: String { search.trimmingCharacters(in: .whitespaces) }
+
+    /// Offer to create only when the typed name matches nothing exactly.
+    private var newName: String? {
+        let t = trimmed
+        guard t.count >= 2 else { return nil }
+        return exercises.contains { $0.name.caseInsensitiveCompare(t) == .orderedSame } ? nil : t
+    }
+
+    private var muscleNames: [String] {
+        Array(Set(exercises.map(\.primaryMuscle))).sorted()
+    }
+
+    private var filtered: [Exercise] {
+        exercises.filter {
+            (muscle == nil || $0.primaryMuscle == muscle) &&
+            (trimmed.isEmpty || $0.name.localizedCaseInsensitiveContains(trimmed))
+        }
+    }
+
+    /// Most recently done first, up to six.
+    private var recent: [Exercise] {
+        exercises
+            .compactMap { ex in ex.finishedSessions.first?.workout.map { (ex, $0.startedAt) } }
+            .sorted { $0.1 > $1.1 }
+            .prefix(6)
+            .map(\.0)
+    }
+
+    private func subtitle(_ ex: Exercise) -> String {
+        var parts = [ex.equipment.label]
+        if let last = ex.finishedSessions.first,
+           let top = last.completedSets.filter({ $0.kind != .warmup }).max(by: { $0.e1RM < $1.e1RM }) {
+            parts.append("last \(top.label)")
+        }
+        return parts.joined(separator: " · ")
+    }
+
     private var groups: [(String, [Exercise])] {
-        let list = search.isEmpty ? exercises : exercises.filter { $0.name.localizedCaseInsensitiveContains(search) }
-        let dict = Dictionary(grouping: list, by: \.primaryMuscle)
-        return dict.sorted { $0.key < $1.key }
+        Dictionary(grouping: filtered, by: \.primaryMuscle).sorted { $0.key < $1.key }
     }
 }

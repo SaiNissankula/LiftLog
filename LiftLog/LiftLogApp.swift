@@ -18,6 +18,7 @@ struct LiftLogApp: App {
             fatalError("Could not open the LiftLog store: \(error)")
         }
         SeedData.seedIfNeeded(container.mainContext)
+        Feedback.prepare()
         let session = WorkoutSession(context: container.mainContext)
         #if DEBUG
         DemoData.loadIfRequested(container.mainContext, session: session)
@@ -42,10 +43,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         return true
     }
 
-    /// In the app the pane already shows rest is over, so only play the sound.
+    /// In the app the pane and the in-app chime already say rest is over.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
                                             willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        [.sound]
+        []
     }
 }
 
