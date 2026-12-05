@@ -28,6 +28,7 @@ final class NowPlaying {
             title = "Run the Rack"; artist = "Demo Artist"; isPlaying = true
             return
         }
+        if ProcessInfo.processInfo.arguments.contains("-shot") { return }
         #endif
         switch MPMediaLibrary.authorizationStatus() {
         case .authorized:

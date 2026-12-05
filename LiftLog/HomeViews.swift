@@ -122,7 +122,7 @@ struct RecentPanel: View {
                             Text("Last workout").font(.caption.weight(.heavy)).foregroundStyle(Color.liftGreen)
                             WorkoutRow(workout: last)
                             ForEach(last.ordered) { we in
-                                let best = we.completedSets.filter { $0.kind.counts }.max { $0.e1RM < $1.e1RM }
+                                let best = we.completedSets.filter { $0.kind.counts }.max { $0.score < $1.score }
                                 HStack {
                                     Text(we.name)
                                     Spacer()
@@ -145,7 +145,7 @@ struct RecentPanel: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("Recent PRs").font(.headline)
                         ForEach(Array(recent)) { r in
-                            Label("\(r.exercise?.name ?? ""): \(r.kind.label) \(Units.format(r.value.rounded())) \(Units.symbol)",
+                            Label("\(r.exercise?.name ?? ""): \(r.kind.label) \(r.valueText)",
                                   systemImage: "trophy.fill")
                                 .labelStyle(TrophyLabel())
                                 .font(.subheadline)
@@ -385,13 +385,13 @@ struct WorkoutDetail: View {
                             Text(s.kind == .working ? "\(we.workingNumber(of: s) ?? 0)" : s.kind.short)
                                 .frame(width: 24, alignment: .leading)
                                 .foregroundStyle(s.kind == .warmup ? .orange : .secondary)
-                            Text(s.label + " \(Units.symbol)").monospacedDigit()
+                            Text(s.fullLabel).monospacedDigit()
                             if let r = s.rpe { Text("@\(RPE.format(r))").foregroundStyle(.secondary) }
                             Spacer()
                             if !(s.records ?? []).isEmpty {
                                 Image(systemName: "trophy.fill").foregroundStyle(.yellow)
                             }
-                            if s.kind.counts {
+                            if s.kind.counts, !s.isDistance {
                                 Text("e1RM \(Units.format(s.e1RM.rounded()))")
                                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                             }
@@ -490,7 +490,7 @@ struct ExerciseLibrary: View {
                 } label: {
                     VStack(alignment: .leading) {
                         Text(ex.name).foregroundStyle(.primary)
-                        Text("\(ex.equipment.label) · \(ex.primaryMuscle)").font(.caption).foregroundStyle(.secondary)
+                        Text("\(ex.equipmentLabel) · \(ex.primaryMuscle)").font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -534,12 +534,33 @@ struct ExerciseEditor: View {
                     set: { exercise.primaryMuscles = [$0] })) {
                     ForEach(Muscles.all, id: \.self) { Text($0).tag($0) }
                 }
-                if exercise.equipment == .barbell {
-                    Stepper("Bar \(Units.format(exercise.barWeight)) \(Units.symbol)",
-                            value: $exercise.barWeight, in: 0...100, step: Units.current.smallestJump)
+                if exercise.equipment.isHandWeight {
+                    Picker("Bells", selection: $exercise.singleBell) {
+                        Text("Pair").tag(false)
+                        Text("Single").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                }
+                if exercise.equipment == .machine {
+                    Toggle("Loaded with plates", isOn: $exercise.plateLoaded)
+                }
+                if exercise.equipment == .barbell || exercise.usesPlates {
+                    Stepper("\(exercise.equipment == .barbell ? "Bar" : "Sled") \(Units.format(exercise.barWeight)) \(Units.symbol)",
+                            value: $exercise.barWeight, in: 0...200, step: Units.current.smallestJump)
+                }
+                Picker("Log", selection: Binding(get: { exercise.tracking }, set: { exercise.tracking = $0 })) {
+                    Text("Weight × reps").tag(Tracking.reps)
+                    Text("Weight × distance").tag(Tracking.distance)
                 }
                 Stepper("Rest \(TimeInterval(exercise.defaultRestSeconds).clock)",
                         value: $exercise.defaultRestSeconds, in: 0...600, step: 15)
+                if exercise.equipment.isHandWeight {
+                    Section {} footer: {
+                        Text(exercise.singleBell
+                             ? "Log the weight of the one bell. Volume counts it once."
+                             : "Log the weight of one bell. Volume counts both, so 2 × 50 lb × 10 reps is 1,000 lb.")
+                    }
+                }
                 Section("Your cues (shown before each set)") {
                     TextField("e.g. Squeeze shoulder blades, drive feet", text: $exercise.cues, axis: .vertical)
                 }
@@ -828,6 +849,9 @@ struct ExercisePicker: View {
     private func create(_ name: String, _ eq: Equipment) {
         let ex = Exercise(name: name, equipment: eq, primary: [muscle ?? "Other"], isCustom: true)
         ex.barWeight = eq == .barbell ? Units.current.defaultBar : 0
+        let n = name.lowercased()
+        if ["carry", "walk", "yoke"].contains(where: n.contains) { ex.tracking = .distance }
+        if eq.isHandWeight, ["single", "one arm", "one-arm", "suitcase"].contains(where: n.contains) { ex.singleBell = true }
         context.insert(ex)
         try? context.save()
         search = ""
@@ -865,9 +889,9 @@ struct ExercisePicker: View {
     }
 
     private func subtitle(_ ex: Exercise) -> String {
-        var parts = [ex.equipment.label]
+        var parts = [ex.equipmentLabel]
         if let last = ex.finishedSessions.first,
-           let top = last.completedSets.filter({ $0.kind != .warmup }).max(by: { $0.e1RM < $1.e1RM }) {
+           let top = last.completedSets.filter({ $0.kind != .warmup }).max(by: { $0.score < $1.score }) {
             parts.append("last \(top.label)")
         }
         return parts.joined(separator: " · ")

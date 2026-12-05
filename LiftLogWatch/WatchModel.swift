@@ -43,7 +43,7 @@ final class WatchModel: NSObject, WCSessionDelegate {
         case .tick:
             WKInterfaceDevice.current().play(.success)
         case .adjustReps(let d):
-            state.reps = max(0, state.reps + d)
+            state.reps = max(0, state.reps + d * (state.repsUnit == nil ? 1 : 5))
             WKInterfaceDevice.current().play(.click)
         case .adjustWeight(let d):
             state.weight = max(0, state.weight + Double(d) * (state.unit == "kg" ? 2.5 : 5))

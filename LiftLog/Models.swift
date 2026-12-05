@@ -2,9 +2,18 @@ import Foundation
 import SwiftData
 
 nonisolated enum Equipment: String, Codable, CaseIterable, Identifiable {
-    case barbell, dumbbell, machine, cable, bodyweight, other
+    case barbell, dumbbell, kettlebell, machine, cable, bodyweight, other
     var id: String { rawValue }
     var label: String { rawValue.capitalized }
+    /// Held in the hand, one or two at a time: weight is logged per bell.
+    var isHandWeight: Bool { self == .dumbbell || self == .kettlebell }
+}
+
+/// What a set measures besides weight.
+nonisolated enum Tracking: String, Codable, CaseIterable, Identifiable {
+    case reps, distance
+    var id: String { rawValue }
+    var label: String { self == .reps ? "Reps" : "Distance" }
 }
 
 nonisolated enum SetKind: String, Codable, CaseIterable, Identifiable {
@@ -24,13 +33,15 @@ nonisolated enum SetKind: String, Codable, CaseIterable, Identifiable {
 }
 
 nonisolated enum PRKind: String, Codable {
-    case e1RM, weight
+    case e1RM, weight, distance
     var label: String {
         switch self {
         case .e1RM: "Est. 1RM"
         case .weight: "Heaviest"
+        case .distance: "Longest"
         }
     }
+    var unit: String { self == .distance ? Units.distanceSymbol : Units.symbol }
 }
 
 @Model
@@ -39,8 +50,14 @@ final class Exercise {
     var equipmentRaw: String = Equipment.barbell.rawValue
     var primaryMuscles: [String] = []
     var secondaryMuscles: [String] = []
-    /// Only used by the plate loader. 0 means "not loaded with plates".
+    /// Only used by the plate loader. 0 means "not loaded with plates" (barbells), or an
+    /// unweighted sled (plate-loaded machines).
     var barWeight: Double = 0
+    /// Machines like a leg press or hack squat, loaded with plates.
+    var plateLoaded: Bool = false
+    /// Dumbbells and kettlebells: one bell (single-arm, suitcase carry) instead of a pair.
+    var singleBell: Bool = false
+    var trackingRaw: String = Tracking.reps.rawValue
     var defaultRestSeconds: Int = 120
     var notes: String = ""
     /// Your own form cues, shown before a set.
@@ -56,7 +73,11 @@ final class Exercise {
     var records: [PersonalRecord]? = []
 
     init(name: String, equipment: Equipment, primary: [String], secondary: [String] = [],
-         barWeight: Double = 0, rest: Int = 120, isCustom: Bool = false) {
+         barWeight: Double = 0, rest: Int = 120, isCustom: Bool = false,
+         singleBell: Bool = false, plateLoaded: Bool = false, tracking: Tracking = .reps) {
+        self.singleBell = singleBell
+        self.plateLoaded = plateLoaded
+        self.trackingRaw = tracking.rawValue
         self.name = name
         self.equipmentRaw = equipment.rawValue
         self.primaryMuscles = primary
@@ -71,7 +92,23 @@ final class Exercise {
         set { equipmentRaw = newValue.rawValue }
     }
 
-    var usesPlates: Bool { equipment == .barbell && barWeight > 0 }
+    var tracking: Tracking {
+        get { Tracking(rawValue: trackingRaw) ?? .reps }
+        set { trackingRaw = newValue.rawValue }
+    }
+
+    var usesPlates: Bool { (equipment == .barbell && barWeight > 0) || (equipment == .machine && plateLoaded) }
+    var usesHandWeights: Bool { equipment.isHandWeight }
+
+    /// How many of the logged weight you lift at once. Weight for dumbbells and kettlebells is per
+    /// bell, so a pair counts twice toward volume.
+    var bells: Int { usesHandWeights && !singleBell ? 2 : 1 }
+
+    /// "Dumbbell", "Single dumbbell", "Kettlebells"… for lists.
+    var equipmentLabel: String {
+        guard usesHandWeights else { return equipment.label }
+        return singleBell ? "Single \(equipment.rawValue)" : "\(equipment.label) pair"
+    }
 
     var primaryMuscle: String { primaryMuscles.first ?? "Other" }
 
@@ -148,9 +185,7 @@ final class Workout {
 
     var completedSets: [SetEntry] { ordered.flatMap { $0.completedSets } }
 
-    var volume: Double {
-        completedSets.filter { $0.kind.counts }.reduce(0) { $0 + $1.weight * Double($1.reps) }
-    }
+    var volume: Double { completedSets.reduce(0) { $0 + $1.volume } }
 
     var duration: TimeInterval { (endedAt ?? Date()).timeIntervalSince(startedAt) }
 
@@ -186,7 +221,7 @@ final class WorkoutExercise {
     var isDone: Bool { !orderedSets.isEmpty && orderedSets.allSatisfy(\.isCompleted) }
 
     var targetLabel: String? {
-        guard let lo = repLow, let hi = repHigh else { return nil }
+        guard exercise?.tracking != .distance, let lo = repLow, let hi = repHigh else { return nil }
         var s = lo == hi ? "\(lo) reps" : "\(lo)–\(hi) reps"
         if let r = targetRPE { s += " @ \(RPE.format(r))" }
         return s
@@ -212,18 +247,22 @@ final class SetEntry {
     var kindRaw: String = SetKind.working.rawValue
     var weight: Double = 0
     var reps: Int = 0
+    /// Carries: in yards (lb) or meters (kg), like weight follows the unit setting.
+    var distance: Double = 0
     var rpe: Double?
     /// Non-nil means ticked. This timestamp is the event that drives the right pane.
     var completedAt: Date?
     @Relationship(deleteRule: .cascade, inverse: \PersonalRecord.setEntry)
     var records: [PersonalRecord]? = []
 
-    init(index: Int, kind: SetKind = .working, weight: Double = 0, reps: Int = 0, rpe: Double? = nil) {
+    init(index: Int, kind: SetKind = .working, weight: Double = 0, reps: Int = 0, rpe: Double? = nil,
+         distance: Double = 0) {
         self.index = index
         self.kindRaw = kind.rawValue
         self.weight = weight
         self.reps = reps
         self.rpe = rpe
+        self.distance = distance
     }
 
     var kind: SetKind {
@@ -231,8 +270,39 @@ final class SetEntry {
         set { kindRaw = newValue.rawValue }
     }
     var isCompleted: Bool { completedAt != nil }
-    var e1RM: Double { Lift.e1RM(weight: weight, reps: reps, rpe: rpe) }
-    var label: String { "\(Units.format(weight)) × \(reps)" }
+    var isDistance: Bool { workoutExercise?.exercise?.tracking == .distance }
+    /// Distance sets have no rep max.
+    var e1RM: Double { isDistance ? 0 : Lift.e1RM(weight: weight, reps: reps, rpe: rpe) }
+    /// Weight × reps (× both bells for a pair). Carries and warmups don't count.
+    var volume: Double {
+        guard kind.counts, !isDistance else { return 0 }
+        return weight * Double(reps) * Double(workoutExercise?.exercise?.bells ?? 1)
+    }
+    /// "225 × 5", or "70 × 40 yd" for a carry.
+    var label: String {
+        isDistance ? "\(Units.format(weight)) × \(Units.format(distance)) \(Units.distanceSymbol)"
+                   : "\(Units.format(weight)) × \(reps)"
+    }
+    /// With the weight unit: "225 lb × 5", "70 lb × 40 yd".
+    var fullLabel: String {
+        isDistance ? "\(Units.format(weight)) \(Units.symbol) × \(Units.format(distance)) \(Units.distanceSymbol)"
+                   : "\(Units.format(weight)) \(Units.symbol) × \(reps)"
+    }
+    /// Reps or distance, whichever this exercise measures.
+    var amount: Double {
+        get { isDistance ? distance : Double(reps) }
+        set { if isDistance { distance = newValue } else { reps = Int(newValue) } }
+    }
+    var hasAmount: Bool { amount > 0 }
+    /// For picking a session's best set: e1RM, or load × distance for a carry.
+    var score: Double { isDistance ? weight * max(distance, 1) : e1RM }
+    func value(for kind: PRKind) -> Double {
+        switch kind {
+        case .e1RM: e1RM
+        case .weight: weight
+        case .distance: isDistance ? distance : 0
+        }
+    }
 }
 
 @Model
@@ -256,4 +326,6 @@ final class PersonalRecord {
     }
 
     var kind: PRKind { PRKind(rawValue: kindRaw) ?? .e1RM }
+    /// "315 lb", "80 yd".
+    var valueText: String { "\(Units.format(kind == .e1RM ? value.rounded() : value)) \(kind.unit)" }
 }

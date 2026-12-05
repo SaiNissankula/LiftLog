@@ -5,7 +5,7 @@ enum SeedData {
     /// Inserts the built-in exercise library once.
     static func seedIfNeeded(_ context: ModelContext) {
         let count = (try? context.fetchCount(FetchDescriptor<Exercise>())) ?? 0
-        guard count == 0 else { return }
+        guard count == 0 else { upgrade(context); return }
         let bar = Units.current.defaultBar
         let list: [(String, Equipment, [String], [String], Bool, Int)] = [
             // name, equipment, primary, secondary, uses bar, rest
@@ -54,5 +54,38 @@ enum SeedData {
                                     barWeight: usesBar ? bar : 0, rest: rest))
         }
         try? context.save()
+        UserDefaults.standard.set(0, forKey: "seedVersion")
+        upgrade(context)
+    }
+
+    /// Library additions after v1, applied once to existing installs too.
+    static func upgrade(_ context: ModelContext) {
+        let version = UserDefaults.standard.integer(forKey: "seedVersion")
+        guard version < 2 else { return }
+        let library = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []
+        func named(_ n: String) -> Exercise? { library.first { $0.name.lowercased() == n.lowercased() && !$0.isCustom } }
+
+        // v2: plate-loaded machines, single-bell dumbbell work, kettlebells and carries.
+        for n in ["Leg Press", "Hack Squat"] { named(n)?.plateLoaded = true }
+        named("Dumbbell Row")?.singleBell = true
+        let added: [(String, Equipment, [String], [String], Int, Bool, Tracking)] = [
+            // name, equipment, primary, secondary, rest, single bell, tracking
+            ("Kettlebell Swing", .kettlebell, ["Glutes"], ["Hamstrings"], 90, true, .reps),
+            ("Goblet Squat", .kettlebell, ["Quads"], ["Glutes"], 90, true, .reps),
+            ("Kettlebell Clean and Press", .kettlebell, ["Shoulders"], ["Glutes"], 90, true, .reps),
+            ("Turkish Get Up", .kettlebell, ["Shoulders"], ["Abs"], 90, true, .reps),
+            ("Double Kettlebell Front Squat", .kettlebell, ["Quads"], ["Glutes"], 120, false, .reps),
+            ("Single-Arm Dumbbell Press", .dumbbell, ["Shoulders"], ["Abs"], 90, true, .reps),
+            ("Farmer's Carry", .dumbbell, ["Forearms"], ["Back", "Abs"], 90, false, .distance),
+            ("Suitcase Carry", .dumbbell, ["Abs"], ["Forearms"], 90, true, .distance),
+            ("Kettlebell Farmer's Carry", .kettlebell, ["Forearms"], ["Back", "Abs"], 90, false, .distance),
+            ("Kettlebell Suitcase Carry", .kettlebell, ["Abs"], ["Forearms"], 90, true, .distance),
+        ]
+        for (name, eq, primary, secondary, rest, single, tracking) in added where named(name) == nil {
+            context.insert(Exercise(name: name, equipment: eq, primary: primary, secondary: secondary,
+                                    rest: rest, singleBell: single, tracking: tracking))
+        }
+        try? context.save()
+        UserDefaults.standard.set(2, forKey: "seedVersion")
     }
 }

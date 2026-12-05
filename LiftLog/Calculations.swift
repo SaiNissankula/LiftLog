@@ -50,6 +50,9 @@ nonisolated enum Units {
         WeightUnit(rawValue: UserDefaults.standard.string(forKey: "unit") ?? "lb") ?? .lb
     }
     static var symbol: String { current.rawValue }
+    /// Carries follow the weight unit: yards with lb, meters with kg.
+    static var distanceSymbol: String { current == .lb ? "yd" : "m" }
+    static var distanceStep: Double { 5 }
 
     static func format(_ w: Double) -> String {
         if w.truncatingRemainder(dividingBy: 1) == 0 { return String(Int(w)) }

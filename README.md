@@ -39,7 +39,7 @@ The insight that shaped the layout: between sets, a lifter isn't doing one thing
 | Logging the set I just did, maybe fixing reps or adding RPE | Left pane, always editable |
 | Watching the rest clock | Bottom of the right pane, auto-switches on tick |
 | Checking what I did last time | Right pane, "Last time", one tap |
-| Working out plates for the next set | Right pane, auto-shown before barbell sets |
+| Working out what to load or grab next | Right pane: plates for barbells and plate-loaded machines, a picture of the dumbbells or kettlebells for bell work |
 | Skipping a song | Apple Music card in the dashboard |
 | Glancing at how far through the workout I am | Dashboard: sets done, time, muscles hit |
 
@@ -76,6 +76,8 @@ You can swipe to pin a view (plate loader, last session, trend), and the next ti
 - Apple Music controls in the dashboard: artwork, title, and big previous / play-pause / next buttons. iOS doesn't let apps see or control Spotify or YouTube, so only Apple Music is covered.
 - RPE on every set, used in an RPE-adjusted e1RM (Epley plus reps in reserve).
 - Warmup, drop and failure set types. Warmups never count toward PRs or volume.
+- Dumbbells and kettlebells as a pair or a single bell. You log the weight of one bell; a pair counts twice toward volume, a single bell once. The plate loader is only for barbells and plate-loaded machines.
+- Carries (farmer's, suitcase) log weight × distance in yards or meters, following your unit. Their PRs are heaviest and longest, and they import from and export to Strong and Hevy.
 - Supersets that alternate exercises and only start rest after the round.
 - Routines, history and an exercise library with your own cues.
 - A rest Live Activity on the lock screen and outer display.
@@ -86,7 +88,7 @@ You can swipe to pin a view (plate loader, last session, trend), and the next ti
 | Cut | Reason |
 |---|---|
 | Social feed, sharing, coaching content | Not part of my journey. Every pixel goes to the workout. |
-| Timed and cardio sets | Imports skip them. LiftLog logs weight × reps; planks and treadmill stay in Health. |
+| Timed and cardio sets | Imports skip them. LiftLog logs weight × reps, or weight × distance for carries; planks and treadmill stay in Health. |
 | Starting or editing workouts on the watch | v1 of the watch only removes the need to pick up the phone mid-set. |
 | Watch complications, standalone watch logging | Same reason. |
 | Programs and progression rules | Routines plus "last time" cover my real use. Programs are a different product. |

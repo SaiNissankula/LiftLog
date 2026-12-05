@@ -101,7 +101,7 @@ struct ContextPane: View {
     @ViewBuilder private var content: some View {
         if let pin = session.pin, let we = focusExercise {
             switch pin {
-            case .plates: PlateLoaderCard(we: we, big: true)
+            case .plates: LoadCard(we: we, big: true, fallback: true)
             case .lastSession: LastSessionCard(we: we)
             case .trend: TrendCard(exercise: we.exercise, highlight: we.workout)
             }
@@ -172,9 +172,7 @@ struct RestingView: View {
                         .fixedSize()
                     }
                 }
-                if let ex = we.exercise, ex.usesPlates, we.nextOpenSet != nil {
-                    PlateLoaderCard(we: we, big: false)
-                }
+                if we.nextOpenSet != nil { LoadCard(we: we, big: false) }
             }
         } else {
             stacked
@@ -234,9 +232,7 @@ struct RestingView: View {
 
             if let s = we.nextOpenSet {
                 NextSetSummary(we: we, set: s, big: false)
-                if let ex = we.exercise, ex.usesPlates {
-                    PlateLoaderCard(we: we, big: false)
-                }
+                LoadCard(we: we, big: false)
             }
         }
     }
@@ -257,8 +253,9 @@ struct NextSetSummary: View {
                 Text(Units.format(set.weight))
                     .font(.system(size: big ? 72 : 44, weight: .bold, design: .rounded))
                 Text(Units.symbol).font(.title3).foregroundStyle(.secondary)
-                Text("× \(set.reps)")
+                Text("× " + (set.isDistance ? Units.format(set.distance) : "\(set.reps)"))
                     .font(.system(size: big ? 56 : 36, weight: .bold, design: .rounded))
+                if set.isDistance { Text(Units.distanceSymbol).font(.title3).foregroundStyle(.secondary) }
             }
             .monospacedDigit()
             .minimumScaleFactor(0.5)
@@ -294,7 +291,7 @@ struct PreSetView: View {
                     .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 12))
             }
             LastSessionCard(we: we)
-            if we.exercise?.usesPlates == true { PlateLoaderCard(we: we, big: false) }
+            LoadCard(we: we, big: false)
         }
     }
 }
@@ -319,7 +316,7 @@ struct LastSessionCard: View {
                         Text(s.label).font(.headline.monospacedDigit())
                         if let r = s.rpe { Text("@\(RPE.format(r))").font(.subheadline).foregroundStyle(.secondary) }
                         Spacer(minLength: 4)
-                        if s.kind.counts {
+                        if s.kind.counts, !s.isDistance {
                             Text("e1RM \(Units.format(s.e1RM.rounded()))")
                                 .font(.caption.monospacedDigit())
                                 .foregroundStyle(.secondary)
@@ -339,6 +336,123 @@ struct LastSessionCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
         .background(Color(.tertiarySystemFill).opacity(0.6), in: .rect(cornerRadius: 14))
+    }
+}
+
+// MARK: - Load
+
+/// What to pick up for the next set: plates for barbells and plate-loaded machines, bells for
+/// dumbbells and kettlebells, nothing for cables and machines with a pin.
+struct LoadCard: View {
+    let we: WorkoutExercise
+    let big: Bool
+    /// When pinned, say why there's nothing instead of showing an empty pane.
+    var fallback = false
+
+    var body: some View {
+        if let ex = we.exercise, ex.usesPlates {
+            PlateLoaderCard(we: we, big: big)
+        } else if let ex = we.exercise, ex.usesHandWeights {
+            HandWeightCard(we: we, exercise: ex, big: big)
+        } else if fallback {
+            Text("\(we.name) isn't loaded with plates or bells. Set the weight on the stack.")
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(14)
+                .background(Color(.tertiarySystemFill).opacity(0.6), in: .rect(cornerRadius: 14))
+        }
+    }
+}
+
+/// One or two dumbbells or kettlebells with the weight on them.
+struct HandWeightCard: View {
+    let we: WorkoutExercise
+    let exercise: Exercise
+    let big: Bool
+
+    private var weight: Double { we.nextOpenSet?.weight ?? we.orderedSets.last?.weight ?? 0 }
+    private var pair: Bool { exercise.bells == 2 }
+    private var noun: String { exercise.equipment == .kettlebell ? "kettlebell" : "dumbbell" }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(pair ? "Grab a pair" : "Grab one").font(.headline)
+            HStack(spacing: big ? 24 : 16) {
+                bell
+                if pair { bell }
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: big ? 120 : 84)
+            Text(caption)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(Color(.tertiarySystemFill).opacity(0.6), in: .rect(cornerRadius: 14))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var caption: String {
+        let w = "\(Units.format(weight)) \(Units.symbol)"
+        return pair ? "Two \(w) \(noun)s, \(Units.format(weight * 2)) \(Units.symbol) in hand. Volume counts both."
+                    : "One \(w) \(noun). Log reps for one side; volume counts it once."
+    }
+
+    @ViewBuilder private var bell: some View {
+        let label = Text(Units.format(weight))
+            .font(.system(size: big ? 30 : 22, weight: .bold, design: .rounded))
+            .monospacedDigit()
+            .minimumScaleFactor(0.5)
+            .foregroundStyle(.black)
+        if exercise.equipment == .kettlebell {
+            KettlebellShape(size: big ? 110 : 78, label: label)
+        } else {
+            DumbbellShape(size: big ? 150 : 110, label: label)
+        }
+    }
+}
+
+private struct DumbbellShape<Label: View>: View {
+    let size: CGFloat
+    let label: Label
+
+    var body: some View {
+        HStack(spacing: 0) {
+            RoundedRectangle(cornerRadius: size * 0.06).fill(Color.gray)
+                .frame(width: size * 0.16, height: size * 0.46)
+            RoundedRectangle(cornerRadius: size * 0.04).fill(Color.gray)
+                .frame(width: size * 0.06, height: size * 0.36)
+            ZStack {
+                Capsule().fill(Color.liftGreen).frame(width: size * 0.48, height: size * 0.26)
+                label.padding(.horizontal, 4)
+            }
+            RoundedRectangle(cornerRadius: size * 0.04).fill(Color.gray)
+                .frame(width: size * 0.06, height: size * 0.36)
+            RoundedRectangle(cornerRadius: size * 0.06).fill(Color.gray)
+                .frame(width: size * 0.16, height: size * 0.46)
+        }
+        .frame(width: size)
+    }
+}
+
+private struct KettlebellShape<Label: View>: View {
+    let size: CGFloat
+    let label: Label
+
+    var body: some View {
+        VStack(spacing: -size * 0.2) {
+            RoundedRectangle(cornerRadius: size * 0.2)
+                .stroke(Color.gray, lineWidth: size * 0.09)
+                .frame(width: size * 0.56, height: size * 0.42)
+                .mask(alignment: .top) { Rectangle().frame(height: size * 0.3) }
+            ZStack {
+                Circle().fill(Color.liftGreen)
+                label.padding(size * 0.14)
+            }
+            .frame(width: size * 0.78, height: size * 0.78)
+        }
+        .frame(width: size)
     }
 }
 
@@ -411,21 +525,28 @@ struct ExerciseDoneView: View {
         VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("\(done.name) done").font(.title2.bold())
-                let best = done.completedSets.filter { $0.kind.counts }.map(\.e1RM).max() ?? 0
-                Text("\(done.completedSets.count) sets · best e1RM \(Units.format(best.rounded())) \(Units.symbol)")
+                if done.exercise?.tracking == .distance {
+                    let top = done.completedSets.filter { $0.kind.counts }.max { $0.weight * $0.distance < $1.weight * $1.distance }
+                    Text("\(done.completedSets.count) sets · best \(top?.fullLabel ?? "–")")
+                        .foregroundStyle(.secondary)
+                } else {
+                    let best = done.completedSets.filter { $0.kind.counts }.map(\.e1RM).max() ?? 0
+                    Text("\(done.completedSets.count) sets · best e1RM \(Units.format(best.rounded())) \(Units.symbol)")
                     .foregroundStyle(.secondary)
+                }
             }
             if let next {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("Next").font(.caption.weight(.heavy)).foregroundStyle(Color.liftGreen)
                     Text(next.name).font(.largeTitle.bold())
                     if let s = next.nextOpenSet {
-                        Text("\(s.label) \(Units.symbol)").font(.title2.monospacedDigit())
+                        Text(s.fullLabel).font(.title2.monospacedDigit())
                     }
                     let first = next.orderedSets.first { $0.kind != .warmup }
                     let hasWarmups = next.orderedSets.contains { $0.kind == .warmup }
                     if let w = first?.weight, w > 0, !hasWarmups,
-                       next.exercise?.equipment == .barbell || next.exercise?.equipment == .dumbbell {
+                       next.exercise?.tracking == .reps,
+                       next.exercise?.equipment == .barbell || next.exercise?.usesHandWeights == true {
                         let ramp = Lift.warmupRamp(to: w, bar: next.exercise?.barWeight ?? 0,
                                                    step: Units.current.smallestJump)
                         if !ramp.isEmpty {
@@ -470,10 +591,12 @@ struct TrendCard: View {
 
     private var points: [Point] {
         guard let ex = exercise else { return [] }
+        let carry = ex.tracking == .distance
         let sessions = (ex.workoutExercises ?? []).filter { $0.workout?.endedAt != nil || $0.workout === highlight }
         return sessions.compactMap { we in
             guard let d = we.workout?.startedAt else { return nil }
-            let best = we.completedSets.filter { $0.kind.counts }.map(\.e1RM).max() ?? 0
+            let counted = we.completedSets.filter { $0.kind.counts }
+            let best = (carry ? counted.map(\.weight) : counted.map(\.e1RM)).max() ?? 0
             return best > 0 ? Point(date: d, e1RM: best.rounded(), isToday: we.workout === highlight) : nil
         }
         .sorted { $0.date < $1.date }
@@ -482,7 +605,7 @@ struct TrendCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("\(exercise?.name ?? "") e1RM").font(.headline)
+            Text("\(exercise?.name ?? "") \(exercise?.tracking == .distance ? "heaviest carry" : "e1RM")").font(.headline)
             if points.count < 2 {
                 Text("Trend appears after two sessions.").foregroundStyle(.secondary)
             } else {
@@ -522,7 +645,7 @@ struct SummaryView: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("PRs").font(.headline)
                         ForEach(prs) { r in
-                            Label("\(r.exercise?.name ?? ""): \(r.kind.label) \(Units.format(r.value.rounded())) \(Units.symbol)",
+                            Label("\(r.exercise?.name ?? ""): \(r.kind.label) \(r.valueText)",
                                   systemImage: "trophy.fill")
                                 .labelStyle(TrophyLabel())
                         }

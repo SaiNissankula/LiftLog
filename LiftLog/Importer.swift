@@ -14,6 +14,35 @@ nonisolated enum CSVImport {
         var weight: Double
         var reps: Int
         var rpe: Double?
+        /// Carries, in the file's distance unit. 0 for ordinary sets.
+        var distance: Double = 0
+    }
+
+    /// The unit a file's distances are in, when it says so.
+    enum DistanceUnit {
+        case km, mi, m, yd
+        var meters: Double {
+            switch self {
+            case .km: 1000
+            case .mi: 1609.344
+            case .m: 1
+            case .yd: 0.9144
+            }
+        }
+        static func from(_ header: String) -> DistanceUnit? {
+            let h = header.lowercased()
+            if h.contains("km") || h.contains("kilomet") { return .km }
+            if h.contains("mi") { return .mi }
+            if h.contains("yd") || h.contains("yard") { return .yd }
+            if h.contains("(m)") || h.contains("meter") || h.contains("metre") || h.hasSuffix("_m") { return .m }
+            return nil
+        }
+    }
+
+    /// Weight × distance sets are carries. Distance with no weight is cardio unless the name says carry.
+    static func isCarry(_ name: String) -> Bool {
+        let n = name.lowercased()
+        return ["carry", "farmer", "suitcase", "yoke", "walk"].contains(where: n.contains)
     }
 
     struct ParsedExercise {
@@ -21,6 +50,7 @@ nonisolated enum CSVImport {
         var notes: String = ""
         var superset: String?
         var sets: [ParsedSet] = []
+        var isDistance: Bool { sets.contains { $0.distance > 0 && $0.reps == 0 } }
     }
 
     struct ParsedWorkout {
@@ -39,6 +69,8 @@ nonisolated enum CSVImport {
         var fileUnit: WeightUnit?
         /// Rows with no weight and no reps (timed holds, cardio), which LiftLog doesn't log.
         var skippedRows: Int
+        /// nil when the file doesn't say; resolved against the weight unit on import.
+        var distanceUnit: DistanceUnit? = nil
         var setCount: Int { workouts.reduce(0) { $0 + $1.setCount } }
         var exerciseNames: Set<String> { Set(workouts.flatMap { $0.exercises.map(\.name) }) }
     }
@@ -87,6 +119,9 @@ nonisolated enum CSVImport {
             if cols[w].contains("kg") { fileUnit = .kg } else if cols[w].contains("lb") { fileUnit = .lb }
         }
         let unitCol = ix["weight unit"]
+        let distanceCol = cols.firstIndex { $0.hasPrefix("distance") && !$0.contains("unit") }
+        var distanceUnit = distanceCol.flatMap { DistanceUnit.from(cols[$0]) }
+        let distanceUnitCol = ix["distance unit"]
         var workouts: [ParsedWorkout] = []
         var byKey: [String: Int] = [:]
         var skipped = 0
@@ -106,7 +141,10 @@ nonisolated enum CSVImport {
             }
             let weight = number(weightCol.map { $0 < r.count ? r[$0] : "" } ?? "")
             let reps = Int(number(v("reps")))
-            guard weight > 0 || reps > 0 else { skipped += 1; continue }
+            let distance = number(distanceCol.map { $0 < r.count ? r[$0] : "" } ?? "")
+            let carry = distance > 0 && reps == 0 && (weight > 0 || isCarry(exercise))
+            guard weight > 0 || reps > 0 || carry else { skipped += 1; continue }
+            if distanceUnit == nil, carry, let u = distanceUnitCol, u < r.count { distanceUnit = DistanceUnit.from(r[u]) }
             if fileUnit == nil, let u = unitCol, u < r.count {
                 fileUnit = r[u].lowercased().hasPrefix("kg") ? .kg : .lb
             }
@@ -127,10 +165,12 @@ nonisolated enum CSVImport {
             let note = v("notes")
             if !note.isEmpty, exs[exs.count - 1].notes.isEmpty { exs[exs.count - 1].notes = note }
             let rpe = number(v("rpe"))
-            exs[exs.count - 1].sets.append(ParsedSet(kind: kind, weight: weight, reps: reps, rpe: rpe > 0 ? rpe : nil))
+            exs[exs.count - 1].sets.append(ParsedSet(kind: kind, weight: weight, reps: reps, rpe: rpe > 0 ? rpe : nil,
+                                                     distance: carry ? distance : 0))
             workouts[wi].exercises = exs
         }
-        return Parsed(source: .strong, workouts: workouts, fileUnit: fileUnit, skippedRows: skipped)
+        return Parsed(source: .strong, workouts: workouts, fileUnit: fileUnit, skippedRows: skipped,
+                      distanceUnit: distanceUnit)
     }
 
     private static func hevy(_ cols: [String], _ rows: [[String]]) -> Parsed {
@@ -139,6 +179,11 @@ nonisolated enum CSVImport {
         let workoutKey = exerciseKey == "title" ? "workout_title" : "title"
         let fileUnit: WeightUnit = ix["weight_kg"] != nil ? .kg : .lb
         let weightKey = fileUnit == .kg ? "weight_kg" : "weight_lbs"
+        let distanceKey = ["distance_km", "distance_miles", "distance_meters", "distance_m", "distance"]
+            .first { ix[$0] != nil }
+        let distanceUnit: DistanceUnit? = distanceKey.flatMap {
+            $0 == "distance_miles" ? .mi : $0 == "distance" ? nil : DistanceUnit.from($0)
+        }
         var workouts: [ParsedWorkout] = []
         var byKey: [String: Int] = [:]
         var skipped = 0
@@ -148,7 +193,9 @@ nonisolated enum CSVImport {
             guard !exercise.isEmpty, let start = date(v("start_time")) else { continue }
             let weight = number(v(weightKey))
             let reps = Int(number(v("reps")))
-            guard weight > 0 || reps > 0 else { skipped += 1; continue }
+            let distance = distanceKey.map { number(v($0)) } ?? 0
+            let carry = distance > 0 && reps == 0 && (weight > 0 || isCarry(exercise))
+            guard weight > 0 || reps > 0 || carry else { skipped += 1; continue }
             let kind: SetKind = switch v("set_type").lowercased() {
             case "warmup": .warmup
             case "dropset", "drop": .drop
@@ -172,10 +219,12 @@ nonisolated enum CSVImport {
                 exs.append(ParsedExercise(name: exercise, notes: v("exercise_notes"), superset: ss.isEmpty ? nil : ss))
             }
             let rpe = number(v("rpe"))
-            exs[exs.count - 1].sets.append(ParsedSet(kind: kind, weight: weight, reps: reps, rpe: rpe > 0 ? rpe : nil))
+            exs[exs.count - 1].sets.append(ParsedSet(kind: kind, weight: weight, reps: reps, rpe: rpe > 0 ? rpe : nil,
+                                                     distance: carry ? distance : 0))
             workouts[wi].exercises = exs
         }
-        return Parsed(source: .hevy, workouts: workouts, fileUnit: fileUnit, skippedRows: skipped)
+        return Parsed(source: .hevy, workouts: workouts, fileUnit: fileUnit, skippedRows: skipped,
+                      distanceUnit: distanceUnit)
     }
 
     // MARK: Helpers
@@ -271,7 +320,8 @@ nonisolated enum CSVImport {
         let base = name[..<open].trimmingCharacters(in: .whitespaces)
         let eq: Equipment? = switch inner {
         case "barbell", "ez bar", "trap bar", "smith machine": .barbell
-        case "dumbbell", "kettlebell": .dumbbell
+        case "dumbbell": .dumbbell
+        case "kettlebell": .kettlebell
         case "machine", "plate loaded": .machine
         case "cable", "band", "resistance band": .cable
         case "bodyweight", "weighted", "assisted": .bodyweight
@@ -284,6 +334,7 @@ nonisolated enum CSVImport {
         let n = name.lowercased()
         let table: [(String, [String])] = [
             ("Calves", ["calf"]),
+            ("Forearms", ["carry", "farmer", "wrist"]),
             ("Abs", ["crunch", "plank", "ab ", "abs", "leg raise", "sit up", "sit-up"]),
             ("Glutes", ["hip thrust", "glute"]),
             ("Hamstrings", ["deadlift", "rdl", "leg curl", "hamstring", "good morning"]),
@@ -319,7 +370,15 @@ enum Importer {
         var library = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []
         let target = Units.current
         let factor: Double = fileUnit == target ? 1 : (fileUnit == .kg ? 2.2046226 : 1 / 2.2046226)
-        var touched = Set<PersistentIdentifier>()
+        // Object identity, not persistentModelID: new exercises get a new ID when saved.
+        var touched: [Exercise] = []
+        let toLocal = target == .lb ? CSVImport.DistanceUnit.yd.meters : CSVImport.DistanceUnit.m.meters
+        /// Strong doesn't label distances. Small numbers are km or miles; big ones meters or yards.
+        func meters(_ d: Double) -> Double {
+            if let u = parsed.distanceUnit { return d * u.meters }
+            let metric = fileUnit == .kg
+            return d * (d <= 10 ? (metric ? 1000 : 1609.344) : (metric ? 1 : 0.9144))
+        }
 
         for pw in parsed.workouts {
             let minute = Int(pw.start.timeIntervalSince1970 / 60)
@@ -337,8 +396,9 @@ enum Importer {
             let step = span / Double(max(pw.setCount, 1))
             var setNo = 0
             for (order, pe) in pw.exercises.enumerated() {
-                let ex = match(pe.name, in: &library, context: context, created: &result.newExercises)
-                touched.insert(ex.persistentModelID)
+                let ex = match(pe.name, in: &library, context: context, created: &result.newExercises,
+                               distance: pe.isDistance)
+                if !touched.contains(where: { $0 === ex }) { touched.append(ex) }
                 let we = WorkoutExercise(exercise: ex, order: order)
                 we.notes = pe.notes
                 if let ss = pe.superset {
@@ -350,6 +410,7 @@ enum Importer {
                 for (i, ps) in pe.sets.enumerated() {
                     let weight = factor == 1 ? ps.weight : Units.round(ps.weight * factor, to: 0.25)
                     let s = SetEntry(index: i, kind: ps.kind, weight: weight, reps: ps.reps, rpe: ps.rpe)
+                    if ps.distance > 0 { s.distance = (meters(ps.distance) / toLocal).rounded() }
                     setNo += 1
                     s.completedAt = pw.start.addingTimeInterval(step * Double(setNo))
                     s.workoutExercise = we
@@ -360,13 +421,13 @@ enum Importer {
             result.workouts += 1
         }
         try? context.save()
-        for ex in library where touched.contains(ex.persistentModelID) { Records.rebuild(ex, context: context) }
+        for ex in touched { Records.rebuild(ex, context: context) }
         try? context.save()
         return result
     }
 
     private static func match(_ name: String, in library: inout [Exercise], context: ModelContext,
-                              created: inout Int) -> Exercise {
+                              created: inout Int, distance: Bool) -> Exercise {
         let key = name.lowercased()
         if let ex = library.first(where: { $0.name.lowercased() == key }) { return ex }
         let (base, eq) = CSVImport.split(name)
@@ -377,7 +438,10 @@ enum Importer {
         let equipment = eq ?? .other
         let ex = Exercise(name: name, equipment: equipment, primary: [CSVImport.guessMuscle(base)],
                           barWeight: equipment == .barbell ? Units.current.defaultBar : 0,
-                          rest: equipment == .barbell ? 150 : 90, isCustom: true)
+                          rest: equipment == .barbell ? 150 : 90, isCustom: true,
+                          singleBell: equipment.isHandWeight && ["single", "one arm", "one-arm", "suitcase"]
+                              .contains(where: base.lowercased().contains),
+                          tracking: distance ? .distance : .reps)
         context.insert(ex)
         library.append(ex)
         created += 1
@@ -396,11 +460,12 @@ enum Records {
             .sorted { ($0.workout?.startedAt ?? .distantPast) < ($1.workout?.startedAt ?? .distantPast) }
         var best: [PRKind: Double] = [:]
         for we in sessions {
-            let sets = we.completedSets.filter { $0.kind.counts && $0.weight > 0 && $0.reps > 0 }
-            for kind in [PRKind.e1RM, .weight] {
-                let value: (SetEntry) -> Double = { kind == .e1RM ? $0.e1RM : $0.weight }
+            let sets = we.completedSets.filter { $0.kind.counts && $0.hasAmount }
+            let kinds: [PRKind] = ex.tracking == .distance ? [.weight, .distance] : [.e1RM, .weight]
+            for kind in kinds {
+                let value: (SetEntry) -> Double = { $0.value(for: kind) }
                 guard let top = sets.max(by: { value($0) < value($1) }) else { continue }
-                if value(top) > (best[kind] ?? 0) + 0.001 {
+                if value(top) > 0, value(top) > (best[kind] ?? 0) + 0.001 {
                     best[kind] = value(top)
                     context.insert(PersonalRecord(exercise: ex, set: top, kind: kind, value: value(top)))
                 }
@@ -435,12 +500,20 @@ enum Exporter {
                     case .working: n += 1; order = "\(n)"
                     }
                     let cells = [f.string(from: w.startedAt), w.name, dur, we.name, order, Units.format(s.weight),
-                                 "\(s.reps)", "0", "0", we.notes, w.notes, s.rpe.map { RPE.format($0) } ?? ""]
+                                 "\(s.reps)", distanceCell(s), "0", we.notes, w.notes, s.rpe.map { RPE.format($0) } ?? ""]
                     out += cells.map(quote).joined(separator: ",") + "\n"
                 }
             }
         }
         return out
+    }
+
+    /// Strong writes distance in km or miles; carries go out the same way so Strong reads them.
+    private static func distanceCell(_ s: SetEntry) -> String {
+        guard s.isDistance, s.distance > 0 else { return "0" }
+        let km = Units.current == .kg
+        let v = km ? s.distance / 1000 : s.distance * 0.9144 / 1609.344
+        return String(format: "%.4f", v)
     }
 
     static func file(_ context: ModelContext) throws -> URL {

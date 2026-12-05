@@ -241,7 +241,7 @@ struct ExerciseCard: View {
                     .foregroundStyle(.secondary)
                 menu
             }
-            SetHeaderRow()
+            SetHeaderRow(exercise: we.exercise)
             ForEach(we.orderedSets) { s in
                 SetRow(set: s, we: we)
             }
@@ -299,12 +299,17 @@ enum SetColumns {
 }
 
 struct SetHeaderRow: View {
+    var exercise: Exercise?
+
     var body: some View {
         HStack(spacing: 6) {
             Text("SET").frame(width: SetColumns.set)
             Text("PREVIOUS").frame(minWidth: SetColumns.prev, maxWidth: 150, alignment: .leading)
-            Text(Units.symbol.uppercased()).frame(minWidth: SetColumns.weight, maxWidth: 130)
-            Text("REPS").frame(minWidth: SetColumns.reps, maxWidth: 110)
+            // A pair of dumbbells or kettlebells: weight is per bell, and there are two.
+            Text(Units.symbol.uppercased() + (exercise?.bells == 2 ? " ×2" : ""))
+                .frame(minWidth: SetColumns.weight, maxWidth: 130)
+            Text(exercise?.tracking == .distance ? Units.distanceSymbol.uppercased() : "REPS")
+                .frame(minWidth: SetColumns.reps, maxWidth: 110)
             Text("RPE").frame(minWidth: SetColumns.rpe, maxWidth: 70)
             Image(systemName: "checkmark").frame(minWidth: SetColumns.tick, maxWidth: 70)
         }
@@ -325,7 +330,7 @@ struct SetRow: View {
             previousButton
             NumberField(value: set.weight, isInteger: false, onFocus: focused) { set.weight = $0 }
                 .frame(minWidth: SetColumns.weight, maxWidth: 130)
-            NumberField(value: Double(set.reps), isInteger: true, onFocus: focused) { set.reps = Int($0) }
+            NumberField(value: set.amount, isInteger: !set.isDistance, onFocus: focused) { set.amount = $0 }
                 .frame(minWidth: SetColumns.reps, maxWidth: 110)
             rpeMenu
             tickButton
@@ -384,6 +389,7 @@ struct SetRow: View {
                 Feedback.select()
                 set.weight = p.weight
                 set.reps = p.reps
+                set.distance = p.distance
                 set.rpe = p.rpe
             }
         } label: {

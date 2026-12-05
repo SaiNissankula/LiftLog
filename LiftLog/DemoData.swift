@@ -16,6 +16,9 @@ enum DemoData {
             for w in p.workouts {
                 print("IMPORT  \(w.name) \(w.start) → \(Int(w.end.timeIntervalSince(w.start) / 60))m: " + w.exercises.map { "\($0.name)[\($0.sets.map { "\($0.kind.short)\(Units.format($0.weight))x\($0.reps)\($0.rpe.map { "@\($0)" } ?? "")" }.joined(separator: " "))]\($0.superset.map { " ss\($0)" } ?? "")" }.joined(separator: ", "))
             }
+            for e in (try? context.fetch(FetchDescriptor<Exercise>())) ?? [] where !(e.workoutExercises ?? []).isEmpty {
+                print("IMPORT  ex \(e.name) [\(e.equipmentLabel), \(e.tracking.rawValue)]: " + (e.workoutExercises ?? []).flatMap(\.completedSets).map(\.label).joined(separator: ", "))
+            }
             let recs = (try? context.fetch(FetchDescriptor<PersonalRecord>())) ?? []
             print("IMPORT records: " + recs.map { "\($0.exercise?.name ?? "?") \($0.kind.rawValue) \(Units.format($0.value.rounded()))" }.sorted().joined(separator: "; "))
         } catch {
@@ -68,6 +71,40 @@ enum DemoData {
         let args = ProcessInfo.processInfo.arguments
         let shot = args.firstIndex(of: "-shot").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
         if shot == "home" { return }
+        if shot == "carry" || shot == "bells" || shot == "kb" {
+            // Last week's bell and carry work, then a session that starts with them.
+            let names = ["Farmer's Carry", "Dumbbell Row", "Goblet Squat"]
+            let past = Workout(name: "Pull B")
+            past.startedAt = Calendar.current.date(byAdding: .day, value: -6, to: Date())!
+            past.endedAt = past.startedAt.addingTimeInterval(50 * 60)
+            context.insert(past)
+            for (i, n) in names.enumerated() {
+                let we = WorkoutExercise(exercise: ex(n), order: i)
+                we.workout = past
+                context.insert(we)
+                for k in 0..<3 {
+                    let set = n == "Farmer's Carry"
+                        ? SetEntry(index: k, weight: 70, distance: 40)
+                        : SetEntry(index: k, weight: n == "Dumbbell Row" ? 75 : 53, reps: 10)
+                    set.completedAt = past.startedAt.addingTimeInterval(Double(i * 600 + k * 180))
+                    set.workoutExercise = we
+                    context.insert(set)
+                }
+            }
+            try? context.save()
+            for n in names { Records.rebuild(ex(n), context: context) }
+            session.startEmpty()
+            let order = shot == "carry" ? names : shot == "kb" ? ["Goblet Squat", "Dumbbell Row", "Farmer's Carry"]
+                : ["Dumbbell Row", "Farmer's Carry", "Goblet Squat"]
+            session.add(exercises: order.map(ex))
+            if let first = session.workout?.ordered.first, let s = first.orderedSets.first {
+                s.amount += first.exercise?.tracking == .distance ? 10 : 0
+                s.weight += 5
+                session.tick(s)
+            }
+            session.contextExpanded = true
+            return
+        }
         session.start(routine: routine)
         let bench = session.workout?.ordered.first
         switch shot {

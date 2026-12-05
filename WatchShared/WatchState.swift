@@ -11,6 +11,8 @@ nonisolated struct WatchState: Codable, Equatable, Sendable {
     var setTitle = ""
     var weight: Double = 0
     var reps = 0
+    /// "yd" or "m" when the set is a carry; reps otherwise.
+    var repsUnit: String?
     var unit = "lb"
     var hasSet = false
     var restStartedAt: Date?

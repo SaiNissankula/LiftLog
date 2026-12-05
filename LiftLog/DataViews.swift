@@ -139,8 +139,13 @@ struct ExerciseDetail: View {
         List {
             Section {
                 HStack(spacing: 24) {
-                    stat("Best e1RM", exercise.best(.e1RM).map { Units.format($0.value.rounded()) })
-                    stat("Heaviest", exercise.best(.weight).map { Units.format($0.value) })
+                    if exercise.tracking == .distance {
+                        stat("Heaviest", exercise.best(.weight).map { Units.format($0.value) })
+                        stat("Longest", exercise.best(.distance).map { Units.format($0.value) }, unit: Units.distanceSymbol)
+                    } else {
+                        stat("Best e1RM", exercise.best(.e1RM).map { Units.format($0.value.rounded()) })
+                        stat("Heaviest", exercise.best(.weight).map { Units.format($0.value) })
+                    }
                     stat("Sessions", "\(exercise.finishedSessions.count)")
                 }
                 .padding(.vertical, 4)
@@ -162,6 +167,7 @@ struct ExerciseDetail: View {
                             .font(.subheadline.weight(.semibold))
                         Text(we.completedSets.map { ($0.kind == .warmup ? "W " : "") + $0.label }.joined(separator: ", "))
                             .font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                            .lineLimit(2)
                     }
                 }
             }
@@ -171,10 +177,10 @@ struct ExerciseDetail: View {
         .sheet(isPresented: $editing) { ExerciseEditor(exercise: exercise) }
     }
 
-    private func stat(_ title: String, _ value: String?) -> some View {
+    private func stat(_ title: String, _ value: String?, unit: String = Units.symbol) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value ?? "–").font(.title3.bold().monospacedDigit())
-            Text(title + (title == "Sessions" ? "" : " (\(Units.symbol))")).font(.caption).foregroundStyle(.secondary)
+            Text(title + (title == "Sessions" ? "" : " (\(unit))")).font(.caption).foregroundStyle(.secondary)
         }
     }
 }

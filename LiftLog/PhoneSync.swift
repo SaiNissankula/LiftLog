@@ -122,7 +122,8 @@ extension WorkoutSession {
                 st.setTitle = "Warmup"
             }
             st.weight = s.weight
-            st.reps = s.reps
+            st.reps = s.isDistance ? Int(s.distance) : s.reps
+            st.repsUnit = s.isDistance ? Units.distanceSymbol : nil
         }
         if isResting {
             st.restStartedAt = restStartedAt
@@ -140,7 +141,11 @@ extension WorkoutSession {
         case .adjustRest(let secs):
             adjustRest(by: secs)
         case .adjustReps(let d):
-            if let s = tickTarget { s.reps = max(0, s.reps + d); try? context.save() }
+            if let s = tickTarget {
+                // Carries step 5 yd / 5 m at a time.
+                s.amount = max(0, s.amount + Double(d) * (s.isDistance ? Units.distanceStep : 1))
+                try? context.save()
+            }
         case .adjustWeight(let d):
             if let s = tickTarget {
                 s.weight = max(0, s.weight + Double(d) * Units.current.smallestJump)

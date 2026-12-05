@@ -118,7 +118,7 @@ struct SetRemote: View {
                 stepper(value: "\(state.weightText)", unit: state.unit,
                         minus: .adjustWeight(-1), plus: .adjustWeight(1))
                 Text("×").foregroundStyle(.secondary)
-                stepper(value: "\(state.reps)", unit: "reps",
+                stepper(value: "\(state.reps)", unit: state.repsUnit ?? "reps",
                         minus: .adjustReps(-1), plus: .adjustReps(1))
             }
             Button {
@@ -189,7 +189,7 @@ struct RestRemote: View {
             }
             .frame(width: 112, height: 112)
             if state.hasSet {
-                Text("Next: \(state.weightText) × \(state.reps) · \(state.exercise)")
+                Text("Next: \(state.weightText) × \(state.reps)\(state.repsUnit.map { " \($0)" } ?? "") · \(state.exercise)")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

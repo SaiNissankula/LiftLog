@@ -32,7 +32,7 @@ enum PanePin: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .plates: "Plates"
+        case .plates: "Load"
         case .lastSession: "Last time"
         case .trend: "Trend"
         }
@@ -97,8 +97,9 @@ final class WorkoutSession {
             let prev = we.previousSession?.orderedSets.filter { $0.kind != .warmup } ?? []
             for i in 0..<max(item.targetSets, 1) {
                 let p = i < prev.count ? prev[i] : prev.last
+                let carry = item.exercise?.tracking == .distance
                 let s = SetEntry(index: i, kind: .working, weight: p?.weight ?? 0,
-                                 reps: p?.reps ?? item.repHigh, rpe: nil)
+                                 reps: carry ? 0 : p?.reps ?? item.repHigh, rpe: nil, distance: p?.distance ?? 0)
                 s.workoutExercise = we
                 context.insert(s)
             }
@@ -198,7 +199,8 @@ final class WorkoutSession {
             let count = max(prev.count, 3)
             for i in 0..<count {
                 let p = i < prev.count ? prev[i] : prev.last
-                let s = SetEntry(index: i, weight: p?.weight ?? 0, reps: p?.reps ?? 0, rpe: nil)
+                let s = SetEntry(index: i, weight: p?.weight ?? 0, reps: p?.reps ?? 0, rpe: nil,
+                                 distance: p?.distance ?? 0)
                 s.workoutExercise = we
                 context.insert(s)
             }
@@ -220,7 +222,8 @@ final class WorkoutSession {
         let prevSets = we.previousSession?.orderedSets.filter { $0.kind != .warmup } ?? []
         let workingIdx = sets.filter { $0.kind != .warmup }.count
         let source = sets.last ?? (workingIdx < prevSets.count ? prevSets[workingIdx] : nil)
-        let s = SetEntry(index: idx, kind: kind, weight: source?.weight ?? 0, reps: source?.reps ?? 0, rpe: nil)
+        let s = SetEntry(index: idx, kind: kind, weight: source?.weight ?? 0, reps: source?.reps ?? 0, rpe: nil,
+                         distance: source?.distance ?? 0)
         s.workoutExercise = we
         context.insert(s)
         try? context.save()
@@ -229,7 +232,8 @@ final class WorkoutSession {
 
     func addWarmups(to we: WorkoutExercise) {
         Feedback.tap()
-        guard let first = we.orderedSets.first(where: { $0.kind != .warmup }), first.weight > 0 else { return }
+        guard we.exercise?.tracking != .distance,
+              let first = we.orderedSets.first(where: { $0.kind != .warmup }), first.weight > 0 else { return }
         let ramp = Lift.warmupRamp(to: first.weight, bar: we.exercise?.barWeight ?? 0,
                                    step: Units.current.smallestJump)
         guard !ramp.isEmpty else { return }
@@ -298,8 +302,8 @@ final class WorkoutSession {
         // Feel first: the click and haptic go out before any work, so they land with the finger.
         Feedback.setTicked()
         set.completedAt = Date()
-        if set.reps == 0, let prev = we.orderedSets.last(where: { $0.isCompleted && $0 !== set }) {
-            set.reps = prev.reps
+        if !set.hasAmount, let prev = we.orderedSets.last(where: { $0.isCompleted && $0 !== set }) {
+            set.amount = prev.amount
         }
         pin = nil
         // PR check walks the exercise's whole history and saving hits disk. Neither needs to block
@@ -384,19 +388,22 @@ final class WorkoutSession {
     // MARK: - PRs
 
     private func checkPR(_ set: SetEntry, in we: WorkoutExercise) {
-        guard set.kind.counts, set.weight > 0, set.reps > 0, let ex = we.exercise else { return }
+        guard set.kind.counts, set.weight > 0 || set.isDistance, set.hasAmount, let ex = we.exercise else { return }
         let hasHistory = !ex.finishedSessions.isEmpty
         var lines: [String] = []
-        let candidates: [(PRKind, Double)] = [(.e1RM, set.e1RM), (.weight, set.weight)]
+        // Carries: heaviest bell and longest carry. Everything else: e1RM and heaviest.
+        let candidates: [(PRKind, Double)] = set.isDistance
+            ? [(.weight, set.weight), (.distance, set.distance)]
+            : [(.e1RM, set.e1RM), (.weight, set.weight)]
         // Baseline from every earlier logged set, so history without stored records still counts.
         let earlier = (ex.workoutExercises ?? [])
             .filter { $0.workout?.endedAt != nil || $0 === we }
             .flatMap(\.completedSets)
             .filter { $0 !== set && $0.kind.counts }
         for (kind, value) in candidates {
-            let fromHistory = earlier.map { kind == .e1RM ? $0.e1RM : $0.weight }.max() ?? 0
+            let fromHistory = earlier.map { $0.value(for: kind) }.max() ?? 0
             let best = max(ex.best(kind)?.value ?? 0, fromHistory)
-            guard value > best + 0.001 else { continue }
+            guard value > 0, value > best + 0.001 else { continue }
             // One record per kind per workout: drop the one this set just beat.
             for r in ex.records ?? [] where r.kind == kind && r.setEntry?.workoutExercise === we {
                 context.delete(r)
@@ -406,6 +413,7 @@ final class WorkoutSession {
                 switch kind {
                 case .e1RM: lines.append("e1RM \(Units.format(value.rounded())) \(Units.symbol)")
                 case .weight: lines.append("Heaviest \(Units.format(value)) \(Units.symbol)")
+                case .distance: lines.append("Longest \(Units.format(value)) \(Units.distanceSymbol)")
                 }
             }
         }
@@ -495,7 +503,7 @@ final class WorkoutSession {
     private func nextLabels(for we: WorkoutExercise) -> (String, String) {
         let set = we.nextOpenSet
         let n = set.flatMap { we.workingNumber(of: $0) }.map { " · set \($0)" } ?? ""
-        return (we.name + n, set.map { "\(Units.format($0.weight)) × \($0.reps)" } ?? "")
+        return (we.name + n, set.map(\.fullLabel) ?? "")
     }
 
     // MARK: Notifications and Live Activity
