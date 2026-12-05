@@ -53,6 +53,11 @@ You can swipe to pin a view (plate loader, last session, trend), and the next ti
 **7. The watch is a remote, not a second app.** It shows the next set (weight × reps, adjustable), a big Tick button, the rest ring with −15/Skip/+15 and wrist taps through the countdown, and live heart rate. The phone stays the single source of truth. When a workout starts on the phone, it opens the watch app with a strength workout, so heart rate is recorded and the session saves to Apple Health.
 
 ### Also in v1
+- Import your history from Strong or Hevy (CSV). PRs and trends rebuild from it, and importing the same file twice doesn't duplicate anything.
+- Export everything as CSV in Strong's layout, so it opens in Strong, Hevy or a spreadsheet. No lock-in.
+- On a regular iPhone, the closed layout is the whole app: one column with the context strip on top.
+- iCloud sync in App Store builds. Workouts save to Apple Health from the watch, or from the phone if there's no watch.
+- Per-exercise history with best lifts and an e1RM chart. Save any past workout as a routine.
 - RPE on every set, used in an RPE-adjusted e1RM (Epley plus reps in reserve).
 - Warmup, drop and failure set types. Warmups never count toward PRs or volume.
 - Supersets that alternate exercises and only start rest after the round.
@@ -64,9 +69,8 @@ You can swipe to pin a view (plate loader, last session, trend), and the next ti
 
 | Cut | Reason |
 |---|---|
-| CSV import from Strong / Hevy | It's high value, but I didn't need it to start logging new sessions. It's next. |
 | Social feed, sharing, coaching content | Not part of my journey. Every pixel goes to the workout. |
-| iCloud sync | The data model is ready for CloudKit. Sync waits until the app needs it. |
+| Timed and cardio sets | Imports skip them. LiftLog logs weight × reps; planks and treadmill stay in Health. |
 | Starting or editing workouts on the watch | v1 of the watch only removes the need to pick up the phone mid-set. |
 | Watch complications, standalone watch logging | Same reason. |
 | Programs and progression rules | Routines plus "last time" cover my real use. Programs are a different product. |
@@ -91,8 +95,23 @@ WatchShared/      Phone ↔ watch sync model (app + watch)
 
 Open `LiftLog.xcodeproj` in Xcode 27 or later. In Signing & Capabilities, set your own Team for the LiftLog, LiftLogWidgets and LiftLogWatch targets, and change the bundle ID prefix if it's taken. Run the **LiftLog** scheme.
 
-In a Debug build, the `-demo` launch argument seeds four weeks of history and starts a routine, so every pane has something to show.
+In a Debug build, the `-demo` launch argument seeds four weeks of history and starts a routine, so every pane has something to show. Add `-shot rest`, `-shot picker`, `-shot summary` or `-shot home` to open a specific screen for screenshots, or `-importCSV /path/to/export.csv` to test an import.
+
+Debug builds keep data on the device, so a free Apple account can run them. The Release configuration turns on iCloud sync and needs a paid developer team.
+
+## Business model
+
+A one-time **$2.99**, no subscription, no ads, no data collection. I'm not optimizing for revenue: the goal is a tool I'd pay for myself, priced so nobody has to think about it. The App Store kit (listing copy, privacy policy, screenshots and the steps to submit) is in [`docs/app-store.md`](docs/app-store.md).
+
+Technically it's been profitable since the first idea: the whole build cost one $20 Claude plan. The real break-even is the $99/year Apple developer fee, about 40 sales.
 
 ## Status
 
-I use it for my own training on an iPhone Duo. It's a personal project and isn't on the App Store.
+I use it for my own training on an iPhone Duo with an Apple Watch. It isn't on the App Store yet. "LiftLog" is already taken there, so the store name will change.
+
+<p>
+  <img src="docs/appstore/log.png" width="180" alt="Regular iPhone: the workout log">
+  <img src="docs/appstore/rest.png" width="180" alt="Regular iPhone: rest timer expanded from the top strip">
+  <img src="docs/appstore/summary.png" width="180" alt="Workout summary with PRs">
+  <img src="docs/screenshots/live-activity.png" width="180" alt="Rest timer Live Activity on the lock screen">
+</p>

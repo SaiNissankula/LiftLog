@@ -5,6 +5,24 @@ import SwiftData
 /// Launch with `-demo` to get three weeks of fake history and a workout in progress.
 /// Debug builds only; used to check layouts in the simulator.
 enum DemoData {
+    /// `-importCSV /path/file.csv`: runs the importer at launch and prints the result. Simulator checks only.
+    static func importIfRequested(_ context: ModelContext) {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-importCSV"), i + 1 < args.count else { return }
+        do {
+            let p = try CSVImport.parse(try Data(contentsOf: URL(fileURLWithPath: args[i + 1])))
+            let r = Importer.apply(p, fileUnit: p.fileUnit ?? Units.current, into: context)
+            print("IMPORT \(p.source.rawValue): parsed \(p.workouts.count) workouts, \(p.setCount) sets, skipped \(p.skippedRows); imported \(r.workouts) workouts, \(r.sets) sets, \(r.newExercises) new exercises, \(r.duplicates) duplicates")
+            for w in p.workouts {
+                print("IMPORT  \(w.name) \(w.start) → \(Int(w.end.timeIntervalSince(w.start) / 60))m: " + w.exercises.map { "\($0.name)[\($0.sets.map { "\($0.kind.short)\(Units.format($0.weight))x\($0.reps)\($0.rpe.map { "@\($0)" } ?? "")" }.joined(separator: " "))]\($0.superset.map { " ss\($0)" } ?? "")" }.joined(separator: ", "))
+            }
+            let recs = (try? context.fetch(FetchDescriptor<PersonalRecord>())) ?? []
+            print("IMPORT records: " + recs.map { "\($0.exercise?.name ?? "?") \($0.kind.rawValue) \(Units.format($0.value.rounded()))" }.sorted().joined(separator: "; "))
+        } catch {
+            print("IMPORT error: \(error.localizedDescription)")
+        }
+    }
+
     static func loadIfRequested(_ context: ModelContext, session: WorkoutSession) {
         guard ProcessInfo.processInfo.arguments.contains("-demo") else { return }
         let existing = (try? context.fetchCount(FetchDescriptor<Workout>())) ?? 0
@@ -45,7 +63,27 @@ enum DemoData {
             }
         }
         try? context.save()
+        for e in all { Records.rebuild(e, context: context) }
+        try? context.save()
+        let args = ProcessInfo.processInfo.arguments
+        let shot = args.firstIndex(of: "-shot").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
+        if shot == "home" { return }
         session.start(routine: routine)
+        let bench = session.workout?.ordered.first
+        switch shot {
+        case "rest":
+            for s in (bench?.orderedSets ?? []).prefix(2) { session.tick(s) }
+            session.contextExpanded = true
+        case "picker":
+            session.picking = true
+        case "summary":
+            for we in session.workout?.ordered ?? [] {
+                for s in we.orderedSets { s.weight += 5; session.tick(s) }
+            }
+            session.skipRest()
+            session.finish()
+        default: break
+        }
     }
 }
 #endif

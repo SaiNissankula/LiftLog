@@ -1,5 +1,5 @@
 import Foundation
-import HealthKit
+@preconcurrency import HealthKit
 import WatchConnectivity
 
 /// Keeps the watch in step with the workout on the phone, and runs the watch's commands.
@@ -36,6 +36,27 @@ final class PhoneSync: NSObject, WCSessionDelegate {
         config.activityType = .traditionalStrengthTraining
         config.locationType = .indoor
         health.startWatchApp(with: config) { _, _ in }
+    }
+
+    /// Without the watch app, the phone saves the workout to Health itself (no heart rate).
+    /// With it, the watch's own workout session saves it, so this stays quiet to avoid duplicates.
+    func saveToHealthIfNoWatch(start: Date, end: Date) {
+        let s = WCSession.default
+        if WCSession.isSupported(), s.activationState == .activated, s.isPaired, s.isWatchAppInstalled { return }
+        guard HKHealthStore.isHealthDataAvailable() else { return }
+        let store = health
+        store.requestAuthorization(toShare: [HKObjectType.workoutType()], read: []) { ok, _ in
+            guard ok else { return }
+            let cfg = HKWorkoutConfiguration()
+            cfg.activityType = .traditionalStrengthTraining
+            cfg.locationType = .indoor
+            let builder = HKWorkoutBuilder(healthStore: store, configuration: cfg, device: .local())
+            builder.beginCollection(withStart: start) { _, _ in
+                builder.endCollection(withEnd: end) { _, _ in
+                    builder.finishWorkout { _, _ in }
+                }
+            }
+        }
     }
 
     // MARK: WCSessionDelegate

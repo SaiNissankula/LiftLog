@@ -145,6 +145,7 @@ final class WorkoutSession {
         }
         w.endedAt = Date()
         try? context.save()
+        PhoneSync.shared.saveToHealthIfNoWatch(start: w.startedAt, end: w.endedAt ?? Date())
         reset()
     }
 
@@ -490,6 +491,9 @@ final class WorkoutSession {
     // MARK: Notifications and Live Activity
 
     private func requestNotificationPermission() {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-shot") { return }
+        #endif
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 

@@ -366,7 +366,9 @@ struct WorkoutRow: View {
 }
 
 struct WorkoutDetail: View {
+    @Environment(\.modelContext) private var context
     @Bindable var workout: Workout
+    @State private var savedRoutine = false
 
     var body: some View {
         List {
@@ -399,6 +401,17 @@ struct WorkoutDetail: View {
             }
         }
         .navigationTitle(workout.name)
+        .toolbar {
+            Button {
+                _ = workout.makeRoutine(in: context)
+                Feedback.success()
+                withAnimation(.smooth) { savedRoutine = true }
+            } label: {
+                Label(savedRoutine ? "Saved as routine" : "Save as routine",
+                      systemImage: savedRoutine ? "checkmark" : "square.and.arrow.down.on.square")
+            }
+            .disabled(savedRoutine)
+        }
     }
 }
 
@@ -415,6 +428,14 @@ struct SettingsView: View {
             List {
                 NavigationLink("Units, plates and feedback") { unitsForm }
                 NavigationLink("Exercises") { ExerciseLibrary() }
+                NavigationLink("Import and export") { DataTransferView() }
+                Section {
+                    LabeledContent("iCloud sync", value: CloudSync.enabled ? "On" : "Off in this build")
+                } footer: {
+                    Text(CloudSync.enabled
+                         ? "Workouts sync to your other devices through your private iCloud. Nobody else can see them."
+                         : "Sync is on in App Store builds. Export a CSV to back up.")
+                }
             }
             .navigationTitle("Settings")
         } detail: {
@@ -464,8 +485,8 @@ struct ExerciseLibrary: View {
     var body: some View {
         List {
             ForEach(filtered) { ex in
-                Button {
-                    editing = ex
+                NavigationLink {
+                    ExerciseDetail(exercise: ex)
                 } label: {
                     VStack(alignment: .leading) {
                         Text(ex.name).foregroundStyle(.primary)

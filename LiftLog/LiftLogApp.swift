@@ -11,7 +11,8 @@ struct LiftLogApp: App {
     init() {
         let schema = Schema([Exercise.self, Routine.self, RoutineExercise.self, Workout.self,
                              WorkoutExercise.self, SetEntry.self, PersonalRecord.self])
-        let config = ModelConfiguration(schema: schema, cloudKitDatabase: .none)
+        let config = ModelConfiguration(schema: schema,
+                                        cloudKitDatabase: CloudSync.enabled ? .private(CloudSync.container) : .none)
         do {
             container = try ModelContainer(for: schema, configurations: config)
         } catch {
@@ -22,6 +23,7 @@ struct LiftLogApp: App {
         let session = WorkoutSession(context: container.mainContext)
         #if DEBUG
         DemoData.loadIfRequested(container.mainContext, session: session)
+        DemoData.importIfRequested(container.mainContext)
         #endif
         PhoneSync.shared.onCommand = { [weak session] in session?.handle($0) }
         PhoneSync.shared.activate()
@@ -35,6 +37,19 @@ struct LiftLogApp: App {
                 .tint(.liftGreen)
         }
         .modelContainer(container)
+    }
+}
+
+/// iCloud sync needs the iCloud capability, which a paid developer account provides. App Store
+/// (Release) builds turn it on; development builds on a free account keep data on the device.
+enum CloudSync {
+    static let container = "iCloud.com.sainissankula.liftlog"
+    static var enabled: Bool {
+        #if CLOUDKIT
+        true
+        #else
+        false
+        #endif
     }
 }
 
