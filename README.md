@@ -18,7 +18,7 @@ A strength-training logger built for a foldable phone. When the phone is open, t
 
 I started as a software engineer and moved into product management. Both roles taught me the same lesson from different sides. As an engineer I could build anything, but I didn't always know what was worth building. As a PM I learned to ask the right questions, but the best answers never came from a meeting room. They came from watching real people hit real friction. A forward deployed engineer lives where those two meet: embedded with the user, close enough to see the pain, and technical enough to fix it on the spot.
 
-LiftLog is my exploratory project for that move, and every idea in it came from the gym floor. I lift, I've logged in both Strong and Hevy, and when I moved to an iPhone Duo, which unfolds into a small tablet, the gaps in both apps went from minor annoyances to friction on every set. I didn't brainstorm features at a desk. I noticed them mid-workout: a button I couldn't hit with chalky hands, a plate loader showing up for dumbbells, no way to log my left and right leg on split squats. Between sets I wrote it down, and before my next session it was fixed.
+LiftLog is my exploratory project for that move, and every idea in it came from the gym floor. I lift, I've logged in both Strong and Hevy, and when I moved to an iPhone Duo, which unfolds into a small tablet, the gaps in both apps went from minor annoyances to friction on every set. I didn't brainstorm features at a desk. I noticed them mid-workout: a button that was hard to press mid-set, a plate loader showing up for dumbbells, no way to log my left and right leg on split squats. Between sets I wrote it down, and before my next session it was fixed.
 
 That's how I want to work as an FDE:
 
@@ -30,7 +30,11 @@ I built it with Claude Code as my engineering partner. The observations, pain po
 
 ## Built from the gym floor
 
-These all came from real sessions. I noticed each one mid-workout, sent a note, and had a fix built and tested before my next session:
+Yes, I was opening PRs between PRs.
+
+In one session I logged a new overhead press personal record and, between sets, filed the pull requests that fixed every pain point I hit along the way. Rest timer running, phone in one hand, pull request merging in the other. Two kinds of PRs, one workout, zero skipped sets. It's the most productive rest period of my life, and the only time "I'm just checking my phone between sets" has been true.
+
+The honest version: being on the floor is where the ideas come from. Every row below is something I hit mid-workout, noted between sets, and had built and tested before my next session:
 
 | What I hit at the gym | What changed |
 |---|---|
@@ -40,6 +44,8 @@ These all came from real sessions. I noticed each one mid-workout, sent a note, 
 | Cable and machine work had nothing useful | A weight stack with the pin at your weight |
 | Farmer's carries don't have reps | Carries log weight × distance, with heaviest and longest PRs |
 | Bulgarian split squats need left and right logged separately | Left and right rows under one set number, with a short "switch sides" timer between them |
+
+Somewhere in there my shoulder press went up too. I'm counting that as the first PR this app unlocked.
 
 ## The user journey and where it breaks
 
