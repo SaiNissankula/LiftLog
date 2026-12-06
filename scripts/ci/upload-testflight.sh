@@ -5,7 +5,7 @@ set -euo pipefail
 : "${ASC_ISSUER_ID:?Set the ASC_ISSUER_ID Actions secret}"
 
 # Match the release toolchain used for the first local distribution archive.
-for app in /Applications/Xcode_27.2.app /Applications/Xcode.app; do
+for app in /Applications/Xcode_27.2.0.app /Applications/Xcode_27.2.app /Applications/Xcode.app; do
   if [[ -d "$app" ]] && [[ "$(DEVELOPER_DIR="$app/Contents/Developer" xcodebuild -version)" == *"Build version 27B52" ]]; then
     export DEVELOPER_DIR="$app/Contents/Developer"
     break
