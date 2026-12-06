@@ -33,6 +33,13 @@ security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password
 printf '%s' "${APPLE_STORE_PROFILES:?}" | base64 -D > "$work/profiles.zip"
 unset APPLE_STORE_PROFILES
 unzip -q "$work/profiles.zip" -d "$work/profiles"
+# A GitHub secret holds at most 48 KB, so later profiles (the Messages extension, #60)
+# travel in a second secret.
+if [[ -n "${APPLE_STORE_PROFILES_2:-}" ]]; then
+  printf '%s' "$APPLE_STORE_PROFILES_2" | base64 -D > "$work/profiles2.zip"
+  unzip -q -o "$work/profiles2.zip" -d "$work/profiles"
+fi
+unset APPLE_STORE_PROFILES_2
 profiles_dir="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
 mkdir -p "$profiles_dir"
 for profile in "$work"/profiles/*.mobileprovision; do
@@ -45,11 +52,21 @@ security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.ke
 printf '%s\n' "$ASC_PRIVATE_KEY" > "$key"
 unset ASC_PRIVATE_KEY
 auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+# One App Store profile per target, looked up by bundle id. The portal cuts profile
+# names at 50 characters, which is why the Messages extension's name is shorter.
+profiles=(
+  'PROVISIONING_PROFILE_SPECIFIER=$(CI_PROFILE_$(PRODUCT_BUNDLE_IDENTIFIER:c99extidentifier))'
+  'CI_PROFILE_com_sainissankula_liftlog=LiftLog CI Store com.sainissankula.liftlog'
+  'CI_PROFILE_com_sainissankula_liftlog_Widgets=LiftLog CI Store com.sainissankula.liftlog.Widgets'
+  'CI_PROFILE_com_sainissankula_liftlog_watchkitapp=LiftLog CI Store com.sainissankula.liftlog.watchkitapp'
+  'CI_PROFILE_com_sainissankula_liftlog_watchkitapp_complications=LiftLog CI Store com.sainissankula.liftlog.watchkitapp.complications'
+  'CI_PROFILE_com_sainissankula_liftlog_MessagesExtension=LiftLog CI Store com.sainissankula.liftlog.Message'
+)
 archive="$RUNNER_TEMP/LiftLog.xcarchive"
 xcodebuild archive -project LiftLog.xcodeproj -scheme LiftLog -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$archive" \
   CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY='Apple Distribution' \
-  'PROVISIONING_PROFILE_SPECIFIER=LiftLog CI Store $(PRODUCT_BUNDLE_IDENTIFIER)' \
+  "${profiles[@]}" \
   CURRENT_PROJECT_VERSION="$((300000000000 + GITHUB_RUN_ID))"
 xcodebuild -exportArchive -archivePath "$archive" -exportPath "$RUNNER_TEMP/LiftLog-export" \
   -exportOptionsPlist scripts/ci/TestFlightExport.plist "${auth[@]}"
