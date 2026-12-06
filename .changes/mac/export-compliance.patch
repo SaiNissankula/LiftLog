@@ -1,0 +1,1 @@
+Declare standard encryption only, so Mac TestFlight builds skip the export compliance prompt.
