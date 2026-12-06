@@ -48,4 +48,15 @@ enum TestStore {
     static func settle() async {
         for _ in 0..<5 { await Task.yield() }
     }
+
+    /// Waits for work the session defers to a later main-actor turn (PR checks, saves). A slow CI
+    /// runner can need more than a few yields, so this polls for up to `timeout` instead.
+    static func waitUntil(timeout: Duration = .seconds(3), _ condition: () -> Bool) async {
+        let clock = ContinuousClock()
+        let deadline = clock.now + timeout
+        while !condition(), clock.now < deadline {
+            await Task.yield()
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+    }
 }
