@@ -271,4 +271,56 @@ struct ProgramTests {
         #expect(loaded.progress == (1, 2))
         #expect(loaded.nextUp?.routine?.name == "B")
     }
+    @Test func balanceShowsTheLastSevenDaysNextToThePlan() throws {
+        let s = try Store()
+        let push = s.routine("Push", muscle: "Chest"), legs = s.routine("Legs", muscle: "Quads")
+        let arms = s.routine("Arms", muscle: "Biceps")
+        let p = s.program([push, legs])
+        let old = s.log(push, program: p, slot: p.cycle[0], daysLater: 1, ticked: 3)
+        let recent = s.log(legs, program: p, slot: p.cycle[1], daysLater: 7, ticked: 2)
+        let extra = s.log(arms, daysLater: 1, ticked: 1)
+        let window = Program.lastSevenDays(now: s.clock)
+
+        let rows = p.balance(workouts: [old, recent, extra], in: window)
+        let planChest = p.plannedSets.first { $0.muscle == "Chest" }?.sets ?? 0
+        #expect(planChest > 0)
+        // Push ended 8 days ago, outside the window; off-program Arms still counts.
+        #expect(rows.map(\.muscle) == ["Chest", "Quads", "Biceps"])
+        #expect(rows[0] == MuscleBalance(muscle: "Chest", done: 0, planned: planChest))
+        #expect(rows[1].done == 2)
+        #expect(rows[2] == MuscleBalance(muscle: "Biceps", done: 1, planned: 0))
+    }
+
+    @Test func adherenceCountsDroppedWorkoutsAndRests() throws {
+        let s = try Store()
+        let a = s.routine("A"), b = s.routine("B"), c = s.routine("C")
+        let p = s.program([a, nil, b, c])
+        #expect(p.plannedWorkoutsDone == nil)
+        #expect(p.restsAsPlanned == nil)
+        s.log(a, program: p, slot: p.cycle[0], daysLater: 0.1)
+        p.restartCycle(now: s.clock)
+        // B and C were dropped; the rest day isn't a workout.
+        #expect(p.plannedWorkoutsDone! == (1, 3))
+        s.log(a, program: p, slot: p.cycle[0], daysLater: 0.1)
+        s.log(b, program: p, slot: p.cycle[2], daysLater: 0.1)
+        s.log(c, program: p, slot: p.cycle[3], daysLater: 0.1)
+        #expect(p.cyclesCompleted == 1)
+        #expect(p.plannedWorkoutsDone! == (4, 6))
+        #expect(p.restsAsPlanned! == (0, 1))
+    }
+
+    @Test func insertPutsASlotWhereItWasDropped() throws {
+        let s = try Store()
+        let a = s.routine("A"), b = s.routine("B"), c = s.routine("C")
+        let p = s.program([a, b])
+        #expect(p.insert(c, at: 1, in: s.context))
+        #expect(p.cycle.map(\.title) == ["A", "C", "B"])
+        #expect(p.insert(nil, at: 0, in: s.context))
+        #expect(p.cycle.map(\.title) == ["Rest", "A", "C", "B"])
+        #expect(p.insert(nil, at: nil, in: s.context))
+        #expect(p.cycle.map(\.title) == ["Rest", "A", "C", "B", "Rest"])
+        for _ in 0..<9 { p.insert(a, at: 2, in: s.context) }
+        #expect(p.cycle.count == Program.maxSlots)
+        #expect(!p.insert(b, at: 0, in: s.context))
+    }
 }

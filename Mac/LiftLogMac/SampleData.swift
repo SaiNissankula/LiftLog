@@ -27,7 +27,14 @@ enum SampleData {
             item.targetSets = sets; item.repLow = lo; item.repHigh = hi; item.restSeconds = rest
         }
         if upper.orderedItems.count >= 5 { upper.toggleSuperset(upper.orderedItems[3]) }
-        context.insert(Routine(name: "Lower A"))
+        let lower = Routine(name: "Lower A")
+        context.insert(lower)
+        for (name, sets) in [("Squat", 4), ("Romanian Deadlift", 3), ("Leg Extension", 3)] {
+            if let e = ex(name) { lower.insert(e, in: context).targetSets = sets }
+        }
+        let program = Program.make(named: "Upper / Lower", in: context)
+        for r in [upper, lower, nil, upper, lower, nil] as [Routine?] { program.insert(r, at: nil, in: context) }
+        program.activate(in: context)
 
         if let ohp = ex("Overhead Press") {
             let w = Workout(name: "Upper A", routine: upper)

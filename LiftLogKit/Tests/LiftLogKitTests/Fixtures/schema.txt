@@ -34,6 +34,7 @@ Program.name: String
 Program.restsSkipped: Int
 Program.restsTaken: Int
 Program.versions -> ProgramVersion[]
+Program.workoutsDropped: Int
 ProgramSlot.isRest: Bool
 ProgramSlot.order: Int
 ProgramSlot.routine -> Routine

@@ -118,16 +118,23 @@ struct RecentPanel: View {
         @Query(filter: #Predicate<Workout> { $0.endedAt != nil }, sort: \Workout.startedAt, order: .reverse)
         private var history: [Workout]
         @Query(sort: \PersonalRecord.achievedAt, order: .reverse) private var records: [PersonalRecord]
+        @Query(filter: #Predicate<Program> { $0.isActive }, sort: \Program.createdAt, order: .reverse)
+        private var active: [Program]
 
         var body: some View {
             let weekStart = Calendar.current.dateInterval(of: .weekOfYear, for: Date())?.start ?? Date()
             let week = history.filter { $0.startedAt >= weekStart }
             VStack(alignment: .leading, spacing: 20) {
-                Text("This week").font(.title2.bold())
-                HStack(spacing: 28) {
-                    stat("Workouts", "\(week.count)")
-                    stat("Sets", "\(week.reduce(0) { $0 + $1.ordered.reduce(0) { $0 + $1.completedSetCount } })")
-                    stat("Volume", "\(Units.format(week.reduce(0) { $0 + $1.volume }.rounded())) \(Units.symbol)")
+                if let program = active.first, !program.cycle.isEmpty {
+                    // With a program, the rolling 7 days against the plan replace the calendar week.
+                    ProgramBalance(program: program, history: Array(history.prefix(60)))
+                } else {
+                    Text("This week").font(.title2.bold())
+                    HStack(spacing: 28) {
+                        stat("Workouts", "\(week.count)")
+                        stat("Sets", "\(week.reduce(0) { $0 + $1.ordered.reduce(0) { $0 + $1.completedSetCount } })")
+                        stat("Volume", "\(Units.format(week.reduce(0) { $0 + $1.volume }.rounded())) \(Units.symbol)")
+                    }
                 }
                 if let last = history.first {
                     NavigationLink(value: last) {

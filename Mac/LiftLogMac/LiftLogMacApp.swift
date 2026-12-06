@@ -8,7 +8,13 @@ struct LiftLogMacApp: App {
 
     init() {
         do {
-            container = try LiftLogStore.container(cloud: CloudSync.enabled)
+            #if DEBUG
+            // Samples go in a throwaway store, so screenshots never touch real data.
+            let sample = !CloudSync.enabled && CommandLine.arguments.contains("-sample")
+            #else
+            let sample = false
+            #endif
+            container = try LiftLogStore.container(cloud: CloudSync.enabled, inMemory: sample)
         } catch {
             fatalError("Could not open the LiftLog store: \(error)")
         }
@@ -34,6 +40,8 @@ struct LiftLogMacApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("New Routine") { NotificationCenter.default.post(name: .newRoutine, object: nil) }
                     .keyboardShortcut("n")
+                Button("New Program") { NotificationCenter.default.post(name: .newProgram, object: nil) }
+                    .keyboardShortcut("n", modifiers: [.command, .shift])
             }
         }
 
@@ -57,6 +65,7 @@ enum CloudSync {
 
 extension Notification.Name {
     static let newRoutine = Notification.Name("LiftLogMac.newRoutine")
+    static let newProgram = Notification.Name("LiftLogMac.newProgram")
 }
 
 struct SettingsView: View {

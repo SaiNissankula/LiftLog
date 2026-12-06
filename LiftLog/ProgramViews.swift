@@ -3,7 +3,10 @@ import SwiftUI
 
 extension Color {
     /// Rest days: a calm blue, apart from the green of training.
-    static let restBlue = Color(red: 0.17, green: 0.34, blue: 0.59)
+    /// Lighter in dark mode so it still reads on a dark background.
+    static let restBlue = Color(UIColor { $0.userInterfaceStyle == .dark
+        ? UIColor(red: 0.62, green: 0.76, blue: 1, alpha: 1)
+        : UIColor(red: 0.17, green: 0.34, blue: 0.59, alpha: 1) })
     /// The brand green dark enough to read as text on white (4.5:1).
     static let liftGreenText = Color(red: 0.18, green: 0.49, blue: 0.2)
     /// Orange dark enough for small hint text.
@@ -363,9 +366,11 @@ struct ProgramEditor: View {
             if program.isActive {
                 Section {
                     LabeledContent("Cycles completed", value: "\(program.cyclesCompleted)")
-                    if program.restsTaken + program.restsSkipped > 0 {
-                        LabeledContent("Rests as planned",
-                                       value: "\(program.restsTaken) of \(program.restsTaken + program.restsSkipped)")
+                    if let p = program.plannedWorkoutsDone {
+                        LabeledContent("Planned workouts done", value: "\(p.done) of \(p.planned)")
+                    }
+                    if let r = program.restsAsPlanned {
+                        LabeledContent("Rests as planned", value: "\(r.taken) of \(r.planned)")
                     }
                     Button(confirmRestart ? "Tap again to restart the cycle" : "Restart cycle", role: .destructive) {
                         if confirmRestart {
@@ -384,11 +389,98 @@ struct ProgramEditor: View {
                         confirmRestart = false
                     }
                 } footer: {
-                    Text("Restarting marks every slot not done. Your workouts stay in History.")
+                    Text("Restarting drops the workouts not done this cycle, which counts against planned workouts done. Your workouts stay in History.")
                 }
             }
         }
         .navigationTitle(program.name.isEmpty ? "Program" : program.name)
         .toolbar { EditButton() }
+    }
+}
+
+// MARK: - Balance and adherence
+
+/// With a program running, Start's training panel: adherence, then sets per muscle over the
+/// last seven days next to what one cycle plans. Passive, with no nudges.
+struct ProgramBalance: View {
+    let program: Program
+    let history: [Workout]
+    var now = Date()
+
+    var body: some View {
+        let window = Program.lastSevenDays(now: now)
+        let rows = program.balance(workouts: history, in: window)
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("Last 7 days").font(.title2.bold())
+                Text(range(window)).font(.subheadline).foregroundStyle(.secondary)
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 28) { stats }
+                VStack(alignment: .leading, spacing: 10) { stats }
+            }
+            if !rows.isEmpty {
+                VStack(alignment: .leading, spacing: 9) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Sets per muscle").font(.headline)
+                        Spacer()
+                        Text("last 7 days / planned per cycle").font(.caption).foregroundStyle(.secondary)
+                    }
+                    ForEach(rows, id: \.muscle) { row in
+                        HStack(spacing: 10) {
+                            Text(row.muscle).frame(width: 96, alignment: .leading)
+                            GeometryReader { g in
+                                ZStack(alignment: .leading) {
+                                    Capsule().fill(Color(.tertiarySystemFill))
+                                    Capsule().fill(Color.liftGreen)
+                                        .frame(width: g.size.width * share(row))
+                                }
+                            }
+                            .frame(height: 10)
+                            Text(row.planned > 0 ? "\(row.done) / \(row.planned)" : "\(row.done)")
+                                .monospacedDigit().foregroundStyle(.secondary)
+                                .frame(width: 56, alignment: .trailing)
+                        }
+                        .font(.subheadline)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(row.planned > 0
+                            ? "\(row.muscle), \(row.done) sets in the last 7 days, \(row.planned) planned per cycle"
+                            : "\(row.muscle), \(row.done) sets in the last 7 days, not in the plan")
+                    }
+                    Text("The plan is per cycle, and a cycle can run longer or shorter than a week.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                .padding(14)
+                .background(Color(.tertiarySystemFill).opacity(0.6), in: .rect(cornerRadius: 16))
+            }
+        }
+    }
+
+    @ViewBuilder private var stats: some View {
+        stat("Cycles completed", "\(program.cyclesCompleted)")
+        if let p = program.plannedWorkoutsDone {
+            stat("Planned workouts done", "\(Int((Double(p.done) / Double(p.planned) * 100).rounded()))%")
+        }
+        if let r = program.restsAsPlanned {
+            stat("Rests as planned", "\(r.taken) of \(r.planned)")
+        }
+    }
+
+    private func stat(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading) {
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(value).font(.title2.bold().monospacedDigit())
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func share(_ row: MuscleBalance) -> CGFloat {
+        guard row.planned > 0 else { return row.done > 0 ? 1 : 0 }
+        return min(1, CGFloat(row.done) / CGFloat(row.planned))
+    }
+
+    private func range(_ w: DateInterval) -> String {
+        let f = Date.FormatStyle().weekday(.abbreviated).month(.abbreviated).day()
+        return "\(w.start.formatted(f)) – \(w.end.formatted(f))"
     }
 }
