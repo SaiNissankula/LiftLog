@@ -22,7 +22,7 @@ auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKey
 archive="$RUNNER_TEMP/LiftLog.xcarchive"
 xcodebuild archive -project LiftLog.xcodeproj -scheme LiftLog -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$archive" \
-  CODE_SIGN_IDENTITY=- AD_HOC_CODE_SIGNING_ALLOWED=YES \
+  "${auth[@]}" \
   CURRENT_PROJECT_VERSION="$((300000000000 + GITHUB_RUN_ID))"
 xcodebuild -exportArchive -archivePath "$archive" -exportPath "$RUNNER_TEMP/LiftLog-export" \
   -exportOptionsPlist scripts/ci/TestFlightExport.plist "${auth[@]}"
