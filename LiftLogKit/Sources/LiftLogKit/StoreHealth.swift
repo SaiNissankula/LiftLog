@@ -44,6 +44,34 @@ public enum StoreLoader {
         }
     }
 
+    #if DEBUG
+    /// Pushes every record type and field to the CloudKit development schema, so the
+    /// Production deploy (#23) has the whole schema, not just the fields that happened to
+    /// sync. Uses a throwaway store file; CloudKit gets test records it deletes again.
+    /// Run it from a device Debug build with the `-initCloudKitSchema` launch argument.
+    public static func initializeCloudKitSchema() throws {
+        guard let model = NSManagedObjectModel.makeManagedObjectModel(for: LiftLogStore.models) else {
+            throw CocoaError(.featureUnsupported)
+        }
+        let url = URL.temporaryDirectory.appending(path: "schema-init-\(UUID().uuidString).store")
+        let description = NSPersistentStoreDescription(url: url)
+        description.cloudKitContainerOptions = NSPersistentCloudKitContainerOptions(
+            containerIdentifier: LiftLogStore.cloudContainer)
+        description.shouldAddStoreAsynchronously = false
+        let container = NSPersistentCloudKitContainer(name: "LiftLogSchema", managedObjectModel: model)
+        container.persistentStoreDescriptions = [description]
+        var loadError: Error?
+        container.loadPersistentStores { _, error in loadError = error }
+        if let loadError { throw loadError }
+        try container.initializeCloudKitSchema()
+        log.notice("CloudKit development schema initialized")
+        for store in container.persistentStoreCoordinator.persistentStores {
+            try? container.persistentStoreCoordinator.remove(store)
+        }
+        try? FileManager.default.removeItem(at: url)
+    }
+    #endif
+
     /// The default store file, for sharing a copy when it won't open.
     public static var defaultStoreURL: URL {
         URL.applicationSupportDirectory.appending(path: "default.store")

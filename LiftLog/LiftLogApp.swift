@@ -12,6 +12,14 @@ struct LiftLogApp: App {
     private let storeProblem: StoreProblem?
 
     init() {
+        #if DEBUG && CLOUDKIT
+        // Fill the CloudKit development schema before the Production deploy (#23).
+        if ProcessInfo.processInfo.arguments.contains("-initCloudKitSchema") {
+            do { try StoreLoader.initializeCloudKitSchema() } catch {
+                print("CloudKit schema init failed: \(error)")
+            }
+        }
+        #endif
         // Never crash on launch: fall back to local-only, then to an empty store with a
         // recovery screen.
         (container, storeProblem) = StoreLoader.open(cloud: CloudSync.enabled)
