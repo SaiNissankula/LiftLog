@@ -52,6 +52,8 @@ security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.ke
 printf '%s\n' "$ASC_PRIVATE_KEY" > "$key"
 unset ASC_PRIVATE_KEY
 auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+version=$(python3 -I scripts/ci/release_version.py mobile)
+echo "Archiving LiftLog $version"
 # One App Store profile per target, looked up by bundle id. The portal cuts profile
 # names at 50 characters, which is why the Messages extension's name is shorter.
 profiles=(
@@ -67,6 +69,7 @@ xcodebuild archive -project LiftLog.xcodeproj -scheme LiftLog -configuration Rel
   -destination 'generic/platform=iOS' -archivePath "$archive" \
   CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY='Apple Distribution' \
   "${profiles[@]}" \
+  MARKETING_VERSION="$version" \
   CURRENT_PROJECT_VERSION="$((300000000000 + GITHUB_RUN_ID))"
 xcodebuild -exportArchive -archivePath "$archive" -exportPath "$RUNNER_TEMP/LiftLog-export" \
   -exportOptionsPlist scripts/ci/TestFlightExport.plist "${auth[@]}"
