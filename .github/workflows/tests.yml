@@ -16,7 +16,7 @@ jobs:
     name: Did code change
     runs-on: ubuntu-latest
     outputs:
-      code: ${{ steps.diff.outputs.code }}
+      kit: ${{ steps.diff.outputs.kit }}
       mobile: ${{ steps.diff.outputs.mobile }}
       mac: ${{ steps.diff.outputs.mac }}
       mac_release: ${{ steps.diff.outputs.mac_release }}
@@ -43,52 +43,37 @@ jobs:
           esac
           python3 -I scripts/ci/changed_targets.py "$range"
 
-  test:
-    name: Build and unit tests
-    needs: changes
-    # Surface change detection failures in the required check.
-    if: ${{ !cancelled() }}
-    # A change with no code still reports this required check, quickly, on Linux.
-    runs-on: ${{ needs.changes.outputs.code == 'false' && 'ubuntu-latest' || 'xcode-27' }}
-    timeout-minutes: 30
-    outputs:
-      test_count: ${{ steps.count.outputs.label || steps.skip.outputs.label }}
-    steps:
-      - name: Check change detection succeeded
-        if: needs.changes.result != 'success'
-        run: exit 1
-
-      - name: No code changed, skipping
-        id: skip
-        if: needs.changes.outputs.code == 'false'
-        run: |
-          echo "No code changed, so the build, tests and TestFlight upload are skipped."
-          echo "label=skipped: no code changes" >> "$GITHUB_OUTPUT"
-          echo "## skipped: no code changes" >> "$GITHUB_STEP_SUMMARY"
-
-      - uses: actions/checkout@v5
-        if: needs.changes.outputs.code != 'false'
-        with:
-          fetch-depth: 0
-
-      - name: Validate TestFlight version choice
-        if: github.event_name == 'pull_request' && needs.changes.outputs.mobile == 'true'
+      - name: Validate TestFlight version choices
+        if: github.event_name == 'pull_request'
+        env:
+          RELEASE_MOBILE: ${{ steps.diff.outputs.mobile }}
+          RELEASE_MAC: ${{ steps.diff.outputs.mac_release }}
         run: python3 -I scripts/ci/release_version.py --check-pr
 
+      - name: Check public OS deployment targets
+        if: steps.diff.outputs.ios == 'true' || steps.diff.outputs.mac == 'true' || steps.diff.outputs.kit == 'true'
+        run: bash scripts/ci/check-deployment-targets.sh
+
+  ios:
+    name: iPhone and Watch
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 30
+    outputs:
+      passed: ${{ steps.count.outputs.passed }}
+      total: ${{ steps.count.outputs.total }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
       - name: Pick the newest Xcode 27
-        if: needs.changes.outputs.code != 'false'
         run: |
           XCODE=$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)
           echo "Using $XCODE"
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
-
-      - name: Deployment targets run on the public OS releases (#73)
-        if: needs.changes.outputs.code != 'false'
-        run: scripts/ci/check-deployment-targets.sh
-
       - name: Pick an iPhone simulator
-        if: needs.changes.outputs.ios == 'true'
         id: sim
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 -c '
@@ -101,32 +86,7 @@ jobs:
           ')
           xcrun simctl list devices | grep "$UDID"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-
-      - name: LiftLogKit package tests, including the store safety tests (macOS)
-        if: needs.changes.outputs.code != 'false'
-        run: |
-          mkdir -p build
-          swift test --xunit-output build/kit.xml
-
-      - name: Build the Mac app
-        if: needs.changes.outputs.mac == 'true'
-        run: |
-          mkdir -p build
-          status=0
-          xcodebuild build \
-            -project Mac/LiftLogMac.xcodeproj \
-            -scheme LiftLogMac \
-            -configuration Debug \
-            -destination 'platform=macOS' \
-            -derivedDataPath build/mac \
-            CODE_SIGNING_ALLOWED=NO \
-            > build/mac-build.log 2>&1 || status=$?
-          grep -E "error:|\*\* BUILD" build/mac-build.log || true
-          if [ "$status" -ne 0 ]; then tail -40 build/mac-build.log; fi
-          exit $status
-
       - name: Test
-        if: needs.changes.outputs.ios == 'true'
         run: |
           mkdir -p build
           status=0
@@ -142,31 +102,132 @@ jobs:
           echo "xcodebuild exit code: $status"
           if [ "$status" -ne 0 ]; then tail -40 build/xcodebuild.log; fi
           exit $status
-
       - name: Report
-        if: always() && needs.changes.outputs.code != 'false' && hashFiles('build/Tests.xcresult/Info.plist') != ''
+        if: always() && hashFiles('build/Tests.xcresult/Info.plist') != ''
         run: python3 -I scripts/ci/xcresult_report.py build/Tests.xcresult build/junit.xml "$GITHUB_STEP_SUMMARY"
 
-      - name: Count app and package tests
+      - name: Count tests
         id: count
-        if: always() && needs.changes.outputs.code != 'false'
-        env:
-          EXPECT_APP_TESTS: ${{ needs.changes.outputs.ios }}
-        run: python3 -I scripts/ci/test_counts.py
+        if: always()
+        run: python3 -I scripts/ci/test_counts.py build/junit.xml
 
-      - name: Keep the results
-        if: always() && needs.changes.outputs.code != 'false'
-        uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v5
+        if: always()
         with:
-          name: test-results-${{ github.run_number }}
+          name: ios-results-${{ github.run_number }}
           path: |
             build/Tests.xcresult
             build/junit.xml
-            build/kit*.xml
             build/xcodebuild.log
-            build/mac-build.log
-          if-no-files-found: warn
           retention-days: 30
+
+  mac:
+    name: Native Mac build
+    needs: changes
+    if: needs.changes.outputs.mac == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Pick the newest Xcode 27
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+      - name: Build the Mac app
+        run: |
+          mkdir -p build
+          status=0
+          xcodebuild build \
+            -project Mac/LiftLogMac.xcodeproj \
+            -scheme LiftLogMac \
+            -configuration Debug \
+            -destination 'platform=macOS' \
+            -derivedDataPath build/mac \
+            CODE_SIGNING_ALLOWED=NO \
+            > build/mac-build.log 2>&1 || status=$?
+          grep -E "error:|\*\* BUILD" build/mac-build.log || true
+          if [ "$status" -ne 0 ]; then tail -40 build/mac-build.log; fi
+          exit $status
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: mac-results-${{ github.run_number }}
+          path: |
+            build/mac-build.log
+          retention-days: 30
+
+  kit:
+    name: LiftLogKit tests
+    needs: changes
+    if: needs.changes.outputs.kit == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 30
+    outputs:
+      passed: ${{ steps.count.outputs.passed }}
+      total: ${{ steps.count.outputs.total }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Pick the newest Xcode 27
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+      - name: LiftLogKit package tests, including the store safety tests (macOS)
+        run: |
+          mkdir -p build
+          swift test --xunit-output build/kit.xml
+
+      - name: Count tests
+        id: count
+        if: always()
+        run: python3 -I scripts/ci/test_counts.py build/kit.xml
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: kit-results-${{ github.run_number }}
+          path: |
+            build/kit.xml
+          retention-days: 30
+
+  test:
+    name: Build and unit tests
+    needs: [changes, ios, mac, kit]
+    if: always()
+    runs-on: ubuntu-latest
+    outputs:
+      test_count: ${{ steps.count.outputs.label }}
+    steps:
+      - name: Report test totals and check required jobs
+        id: count
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          IOS: ${{ needs.ios.result }}
+          MAC: ${{ needs.mac.result }}
+          KIT: ${{ needs.kit.result }}
+          IOS_PASSED: ${{ needs.ios.outputs.passed || '0' }}
+          IOS_TOTAL: ${{ needs.ios.outputs.total || '0' }}
+          KIT_PASSED: ${{ needs.kit.outputs.passed || '0' }}
+          KIT_TOTAL: ${{ needs.kit.outputs.total || '0' }}
+        run: |
+          label="skipped: no unit tests selected"
+          if [[ "$IOS" != skipped || "$KIT" != skipped ]]; then
+            label="$((IOS_PASSED + KIT_PASSED))/$((IOS_TOTAL + KIT_TOTAL)) tests passed"
+          fi
+          echo "label=$label" >> "$GITHUB_OUTPUT"
+          echo "## $label" >> "$GITHUB_STEP_SUMMARY"
+          test "$CHANGES" = success || exit 1
+          for result in "$IOS" "$MAC" "$KIT"; do
+            [[ "$result" == success || "$result" == skipped ]] || exit 1
+          done
 
   test-count:
     needs: test
@@ -178,8 +239,14 @@ jobs:
         run: test "${{ needs.test.result }}" = success
 
   testflight:
-    needs: [changes, test]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.mobile == 'true'
+    needs: [changes, ios, kit]
+    if: >-
+      !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      && needs.changes.result == 'success' && needs.changes.outputs.mobile == 'true'
+      && needs.ios.result == 'success' && (needs.kit.result == 'success' || needs.kit.result == 'skipped')
+    concurrency:
+      group: liftlog-ios-testflight
+      cancel-in-progress: false
     name: Upload to TestFlight
     runs-on: xcode-27
     permissions:
@@ -201,8 +268,14 @@ jobs:
         run: bash scripts/ci/upload-testflight.sh
 
   mac-testflight:
-    needs: [changes, test]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.mac_release == 'true'
+    needs: [changes, mac, kit]
+    if: >-
+      !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      && needs.changes.result == 'success' && needs.changes.outputs.mac_release == 'true'
+      && needs.mac.result == 'success' && (needs.kit.result == 'success' || needs.kit.result == 'skipped')
+    concurrency:
+      group: liftlog-mac-testflight
+      cancel-in-progress: false
     name: Upload native Mac planner to TestFlight
     runs-on: xcode-27
     permissions:
@@ -211,6 +284,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Archive and upload the native planner
         env:
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}

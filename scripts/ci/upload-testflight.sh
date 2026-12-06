@@ -52,7 +52,7 @@ security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.ke
 printf '%s\n' "$ASC_PRIVATE_KEY" > "$key"
 unset ASC_PRIVATE_KEY
 auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
-version=$(python3 -I scripts/ci/release_version.py)
+version=$(python3 -I scripts/ci/release_version.py mobile)
 echo "Archiving LiftLog $version"
 # One App Store profile per target, looked up by bundle id. The portal cuts profile
 # names at 50 characters, which is why the Messages extension's name is shorter.
