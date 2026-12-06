@@ -31,7 +31,12 @@ struct ProgramCard: View {
                     if let days = program.longBreak() {
                         longBreak(program, days: days)
                     }
-                    if let slot = program.nextUp, let routine = slot.routine {
+                    if program.nextUp?.isRest == true {
+                        Label("Rest day planned. It ticks off by itself; training today just steps over it.",
+                              systemImage: "bed.double")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    if let slot = program.nextWorkout, let routine = slot.routine {
                         Button {
                             session.start(routine: routine, slot: slot)
                         } label: {
@@ -52,7 +57,11 @@ struct ProgramCard: View {
                     }
                 }
                 .padding(.vertical, 4)
-                let others = Array(program.remaining.dropFirst())
+                .onAppear {
+                    program.rollOver()
+                    try? context.save()
+                }
+                let others = Array(program.remaining.filter { !$0.isRest }.dropFirst())
                 if !others.isEmpty {
                     ForEach(others) { slot in
                         if let routine = slot.routine {
@@ -185,7 +194,7 @@ struct ProgramEditor: View {
                 ForEach(Array(cycle.enumerated()), id: \.element.persistentModelID) { i, slot in
                     HStack {
                         Text("\(i + 1)").monospacedDigit().foregroundStyle(.secondary).frame(width: 24)
-                        Text(slot.routine?.name ?? "")
+                        Text(slot.title).foregroundStyle(slot.isRest ? .secondary : .primary)
                         Spacer()
                         if done.contains(i) {
                             Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.liftGreen)
@@ -201,6 +210,10 @@ struct ProgramEditor: View {
                     try? context.save()
                 }
                 Menu {
+                    Button("Rest day") {
+                        program.addRest(in: context)
+                        try? context.save()
+                    }
                     ForEach(routines) { r in
                         Button(r.name.isEmpty ? "Untitled" : r.name) {
                             program.add(r, in: context)
@@ -210,11 +223,11 @@ struct ProgramEditor: View {
                 } label: {
                     Label("Add workout", systemImage: "plus")
                 }
-                .disabled(cycle.count >= Program.maxWorkouts || routines.isEmpty)
+                .disabled(cycle.count >= Program.maxSlots)
             } header: {
-                Text("Cycle · \(cycle.count) of \(Program.maxWorkouts) workouts")
+                Text("Cycle · \(cycle.count) of \(Program.maxSlots) slots")
             } footer: {
-                Text("A routine can appear more than once. Rest days don't take a slot. Edits apply from your next workout; past workouts keep the version they ran.")
+                Text("A routine can appear more than once. A rest day fills in by itself after a day with no workout, and is stepped over if you train instead. Edits apply from your next workout; past workouts keep the version they ran.")
             }
             if program.isActive {
                 Section {

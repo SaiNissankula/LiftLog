@@ -45,7 +45,7 @@ extension WorkoutSession {
 
     /// The active program's next workout, when it has exercises.
     func upNextSlot() -> ProgramSlot? {
-        guard let slot = Program.active(in: context)?.nextUp,
+        guard let slot = Program.active(in: context)?.nextWorkout,
               !(slot.routine?.orderedItems.isEmpty ?? true) else { return nil }
         return slot
     }

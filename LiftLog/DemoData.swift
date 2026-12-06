@@ -106,7 +106,7 @@ enum DemoData {
                 }
             }
             try? context.save()
-            if shot == "early", let slot = p.nextUp, let r = slot.routine {
+            if shot == "early", let slot = p.nextWorkout, let r = slot.routine {
                 session.start(routine: r, slot: slot)
                 for s in (session.workout?.ordered.first?.orderedSets ?? []).prefix(3) { s.weight = 135; session.tick(s) }
                 session.skipRest()

@@ -31,7 +31,10 @@ Program.cycleStartedAt: Date
 Program.cyclesCompleted: Int
 Program.isActive: Bool
 Program.name: String
+Program.restsSkipped: Int
+Program.restsTaken: Int
 Program.versions -> ProgramVersion[]
+ProgramSlot.isRest: Bool
 ProgramSlot.order: Int
 ProgramSlot.routine -> Routine
 ProgramSlot.version -> ProgramVersion

@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-/// A program is a repeating cycle of 1 to 14 workouts. It tracks what's done this cycle, not dates:
+/// A program is a repeating queue of 1 to 14 slots, each a routine or a rest day. It tracks what's done this cycle, not dates:
 /// dates only feed hints. One program is active at a time.
 ///
 /// Progress isn't stored as a list. It's worked out from the workouts that counted toward the
@@ -15,6 +15,9 @@ public final class Program {
     /// Workouts that ended at or before this belong to earlier cycles.
     public var cycleStartedAt: Date = Date()
     public var cyclesCompleted: Int = 0
+    /// Rest days taken as planned and stepped over, from completed cycles.
+    public var restsTaken: Int = 0
+    public var restsSkipped: Int = 0
     /// When the long-break question ("resume or restart?") was last answered.
     public var breakAnsweredAt: Date?
     @Relationship(deleteRule: .cascade, inverse: \ProgramVersion.program)
@@ -26,7 +29,8 @@ public final class Program {
         self.cycleStartedAt = Date()
     }
 
-    public static let maxWorkouts = 14
+    /// Rest days included (Sai, Dec 6).
+    public static let maxSlots = 14
     public static let longBreakDays = 10
 }
 
@@ -56,14 +60,35 @@ public final class ProgramSlot {
     public var version: ProgramVersion?
     public var routine: Routine?
     public var order: Int = 0
+    /// A planned rest day. It has no routine and fills in by itself (see `Program.state`).
+    public var isRest: Bool = false
 
     public init(routine: Routine, order: Int) {
         self.routine = routine
         self.order = order
     }
+
+    public init(restAt order: Int) {
+        self.order = order
+        self.isRest = true
+    }
+
+    public var isUsable: Bool { isRest || routine != nil }
+    public var title: String { isRest ? "Rest" : routine?.name ?? "" }
 }
 
 // MARK: - Progress
+
+/// Where the current cycle stands. Positions index into `Program.cycle`.
+public struct CycleState {
+    public var done: Set<Int> = []
+    /// Rest slots that filled in because a whole day passed with no workout.
+    public var rested: Set<Int> = []
+    /// Rest slots stepped over because a program workout started while rest was next.
+    public var skipped: Set<Int> = []
+    /// Set when every slot is done: the moment the next cycle starts.
+    public var completedAt: Date?
+}
 
 public extension Program {
     /// The active program, if there is one. With two marked active (a sync race), the newest wins.
@@ -75,8 +100,8 @@ public extension Program {
 
     var currentVersion: ProgramVersion? { (versions ?? []).max { $0.number < $1.number } }
 
-    /// The current cycle, in order. Slots whose routine was deleted drop out.
-    var cycle: [ProgramSlot] { (currentVersion?.orderedSlots ?? []).filter { $0.routine != nil } }
+    /// The current cycle, in order: routines and rest days. Slots whose routine was deleted drop out.
+    var cycle: [ProgramSlot] { (currentVersion?.orderedSlots ?? []).filter(\.isUsable) }
 
     /// Finished workouts that counted toward this program, oldest first, from every version.
     var countedWorkouts: [Workout] {
@@ -88,30 +113,78 @@ public extension Program {
     /// Counted workouts in the current cycle.
     var cycleWorkouts: [Workout] { countedWorkouts.filter { $0.endedAt! > cycleStartedAt } }
 
-    /// Positions in `cycle` done this cycle. A workout from the current version fills its own slot;
-    /// one from an older version fills the first open slot with the same routine.
-    var donePositions: Set<Int> {
+    /// Replays the cycle so far (#43, decisions 2 and 7):
+    /// - Workouts can be done in any order. A workout from the current version fills its own slot;
+    ///   one from an older version fills the first open slot with the same routine.
+    /// - A rest slot that's next fills in for each whole calendar day with no workout at all.
+    /// - Starting a program workout while rest is next steps over that rest (and any right after it).
+    /// It never blocks anything and never needs a tap.
+    func state(now: Date = Date()) -> CycleState {
         let slots = cycle
+        var st = CycleState()
+        guard !slots.isEmpty else { return st }
+        let cal = Calendar.current
         let current = currentVersion
-        var done = Set<Int>()
-        for w in cycleWorkouts {
-            if w.programVersion === current, let i = slots.firstIndex(where: { $0.order == w.programSlot }),
-               !done.contains(i), slots[i].routine === w.routine {
-                done.insert(i)
-            } else if let i = slots.indices.first(where: { !done.contains($0) && slots[$0].routine === w.routine }) {
-                done.insert(i)
+        var lastDay = cal.startOfDay(for: cycleStartedAt)
+        func next() -> Int? { slots.indices.first { !st.done.contains($0) } }
+        func finishIfDone(_ at: Date) { if st.completedAt == nil, st.done.count == slots.count { st.completedAt = at } }
+        func rest(until day: Date) {
+            var empty = (cal.dateComponents([.day], from: lastDay, to: day).day ?? 0) - 1
+            while empty > 0, st.completedAt == nil, let i = next(), slots[i].isRest {
+                st.done.insert(i)
+                st.rested.insert(i)
+                empty -= 1
+                lastDay = cal.date(byAdding: .day, value: 1, to: lastDay) ?? day
+                finishIfDone(cal.date(byAdding: .day, value: 1, to: lastDay) ?? day)
             }
         }
-        return done
+        let mine = Set(cycleWorkouts.map(\.persistentModelID))
+        for w in finishedWorkouts() {
+            guard st.completedAt == nil else { break }
+            rest(until: cal.startOfDay(for: w.startedAt))
+            guard st.completedAt == nil else { break }
+            if mine.contains(w.persistentModelID) {
+                while let i = next(), slots[i].isRest {
+                    st.done.insert(i)
+                    st.skipped.insert(i)
+                }
+                if w.programVersion === current, let i = slots.firstIndex(where: { $0.order == w.programSlot }),
+                   !st.done.contains(i), !slots[i].isRest, slots[i].routine === w.routine {
+                    st.done.insert(i)
+                } else if let i = slots.indices.first(where: {
+                    !st.done.contains($0) && !slots[$0].isRest && slots[$0].routine === w.routine }) {
+                    st.done.insert(i)
+                }
+                finishIfDone(w.endedAt!)
+            }
+            lastDay = max(lastDay, cal.startOfDay(for: w.endedAt!))
+        }
+        if st.completedAt == nil { rest(until: cal.startOfDay(for: now)) }
+        return st
     }
 
-    /// The first workout not done this cycle.
+    /// Every finished workout since this cycle started, program or not, oldest first. Any workout
+    /// means the day wasn't a rest day.
+    private func finishedWorkouts() -> [Workout] {
+        let since = cycleStartedAt
+        let d = FetchDescriptor<Workout>(predicate: #Predicate { $0.endedAt != nil && $0.endedAt! > since },
+                                         sortBy: [SortDescriptor(\.endedAt)])
+        if let ctx = modelContext, let all = try? ctx.fetch(d) { return all }
+        return cycleWorkouts
+    }
+
+    var donePositions: Set<Int> { state().done }
+
+    /// The first slot not done this cycle: a routine or a rest day.
     var nextUp: ProgramSlot? {
         let done = donePositions
         return cycle.indices.first { !done.contains($0) }.map { cycle[$0] }
     }
 
-    /// Workouts left this cycle, in order, next up first.
+    /// The first routine not done this cycle, past any rest that's next. What the Action button starts.
+    var nextWorkout: ProgramSlot? { remaining.first { !$0.isRest } }
+
+    /// Slots left this cycle, in order, next up first.
     var remaining: [ProgramSlot] {
         let done = donePositions
         return cycle.indices.filter { !done.contains($0) }.map { cycle[$0] }
@@ -119,13 +192,21 @@ public extension Program {
 
     var progress: (done: Int, total: Int) { (donePositions.count, cycle.count) }
 
-    /// Called after a workout is saved. When it finished the cycle, the next one starts.
-    func workoutSaved(_ workout: Workout) {
-        guard workout.countsForProgram, workout.programVersion?.program === self,
-              let end = workout.endedAt, !cycle.isEmpty, donePositions.count == cycle.count else { return }
-        cyclesCompleted += 1
-        cycleStartedAt = end
+    /// Starts the next cycle when this one is done (a workout or a rest day finished it), and adds
+    /// its rest days to the totals. Call after saving a workout and when showing the program.
+    func rollOver(now: Date = Date()) {
+        for _ in 0..<50 {
+            let st = state(now: now)
+            guard let end = st.completedAt else { return }
+            cyclesCompleted += 1
+            restsTaken += st.rested.count
+            restsSkipped += st.skipped.count
+            cycleStartedAt = end
+        }
     }
+
+    /// Called after a workout is saved.
+    func workoutSaved(_ workout: Workout) { rollOver(now: workout.endedAt ?? Date()) }
 
     /// Days since the last counted workout, when it's been at least `longBreakDays`, there's
     /// progress to lose, and the question hasn't been answered since.
@@ -176,9 +257,8 @@ public extension Program {
         let next = ProgramVersion(number: (old?.number ?? 0) + 1)
         context.insert(next)
         next.program = self
-        for s in old?.orderedSlots ?? [] {
-            guard let r = s.routine else { continue }
-            let copy = ProgramSlot(routine: r, order: s.order)
+        for s in old?.orderedSlots ?? [] where s.isUsable {
+            let copy = s.isRest ? ProgramSlot(restAt: s.order) : ProgramSlot(routine: s.routine!, order: s.order)
             context.insert(copy)
             copy.version = next
         }
@@ -188,9 +268,19 @@ public extension Program {
     /// Adds a workout to the end of the cycle. False when the cycle is already full.
     @discardableResult
     func add(_ routine: Routine, in context: ModelContext) -> Bool {
-        guard cycle.count < Self.maxWorkouts else { return false }
+        append(in: context) { ProgramSlot(routine: routine, order: $0) }
+    }
+
+    /// Adds a rest day to the end of the cycle. False when the cycle is already full.
+    @discardableResult
+    func addRest(in context: ModelContext) -> Bool {
+        append(in: context) { ProgramSlot(restAt: $0) }
+    }
+
+    private func append(in context: ModelContext, _ make: (Int) -> ProgramSlot) -> Bool {
+        guard cycle.count < Self.maxSlots else { return false }
         let v = editableVersion(in: context)
-        let slot = ProgramSlot(routine: routine, order: (v.orderedSlots.last?.order ?? -1) + 1)
+        let slot = make((v.orderedSlots.last?.order ?? -1) + 1)
         context.insert(slot)
         slot.version = v
         return true
@@ -199,7 +289,7 @@ public extension Program {
     /// Moves slots with the same meaning as SwiftUI's `onMove`, with offsets into `cycle`.
     func move(fromOffsets offsets: IndexSet, toOffset destination: Int, in context: ModelContext) {
         let v = editableVersion(in: context)
-        var list = v.orderedSlots.filter { $0.routine != nil }
+        var list = v.orderedSlots.filter(\.isUsable)
         let moving = offsets.sorted().map { list[$0] }
         let before = offsets.filter { $0 < destination }.count
         for i in offsets.sorted(by: >) { list.remove(at: i) }
@@ -210,7 +300,7 @@ public extension Program {
     /// Removes the slot at `index` in `cycle`.
     func remove(at index: Int, in context: ModelContext) {
         let v = editableVersion(in: context)
-        let list = v.orderedSlots.filter { $0.routine != nil }
+        let list = v.orderedSlots.filter(\.isUsable)
         guard list.indices.contains(index) else { return }
         let gone = list[index]
         gone.version = nil

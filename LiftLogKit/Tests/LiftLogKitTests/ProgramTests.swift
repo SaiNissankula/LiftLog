@@ -54,9 +54,11 @@ struct ProgramTests {
             return w
         }
 
-        func program(_ routines: [Routine]) -> Program {
+        func program(_ routines: [Routine?]) -> Program {
             let p = Program.make(named: "PPL", in: context)
-            for r in routines { p.add(r, in: context) }
+            for r in routines {
+                if let r { p.add(r, in: context) } else { p.addRest(in: context) }
+            }
             p.activate(in: context, now: clock)
             return p
         }
@@ -134,13 +136,80 @@ struct ProgramTests {
         #expect(names(p.cycle) == ["A", "B"])
     }
 
-    @Test func aCycleHoldsAtMostFourteenWorkouts() throws {
+    @Test func aCycleHoldsAtMostFourteenSlotsRestIncluded() throws {
         let s = try Store()
         let r = s.routine("Full body")
-        let p = s.program(Array(repeating: r, count: 14))
+        let p = s.program(Array(repeating: r, count: 13))
+        #expect(p.addRest(in: s.context))
         #expect(p.cycle.count == 14)
         #expect(p.add(r, in: s.context) == false)
+        #expect(p.addRest(in: s.context) == false)
         #expect(p.cycle.count == 14)
+    }
+
+    // MARK: Rest slots (#43, decision 7 as changed on Dec 6)
+
+    @Test func aRestSlotFillsInAfterADayWithNoWorkout() throws {
+        let s = try Store()
+        let push = s.routine("Push"), legs = s.routine("Legs")
+        let p = s.program([push, nil, legs])
+        s.log(push, program: p, slot: p.cycle[0], daysLater: 1)
+        let pushDay = s.clock
+        #expect(p.nextUp?.isRest == true, "rest is next on the day you trained")
+        #expect(p.nextWorkout?.routine === legs, "the Action button still has a workout to start")
+        // The next day hasn't ended yet: rest is still next.
+        #expect(p.state(now: pushDay.addingTimeInterval(86_400)).done == [0])
+        // A whole day with no workout has passed: rest is done.
+        let st = p.state(now: pushDay.addingTimeInterval(2 * 86_400))
+        #expect(st.done == [0, 1])
+        #expect(st.rested == [1])
+    }
+
+    @Test func trainingWhileRestIsNextStepsOverIt() throws {
+        let s = try Store()
+        let push = s.routine("Push"), legs = s.routine("Legs")
+        let p = s.program([push, nil, nil, legs])
+        s.log(push, program: p, slot: p.cycle[0], daysLater: 1)
+        #expect(p.nextUp?.isRest == true)
+        s.log(legs, program: p, slot: p.cycle[3], daysLater: 1)
+        #expect(p.cyclesCompleted == 1, "stepping over both rests finished the cycle")
+        #expect(p.restsSkipped == 2)
+        #expect(p.restsTaken == 0)
+    }
+
+    @Test func anOffProgramWorkoutStillMeansTheDayWasntRest() throws {
+        let s = try Store()
+        let push = s.routine("Push"), arms = s.routine("Arms"), legs = s.routine("Legs")
+        let p = s.program([push, nil, legs])
+        s.log(push, program: p, slot: p.cycle[0], daysLater: 1)
+        s.log(arms, daysLater: 1)
+        // The arms day counted as training, so only the day after it is an empty day.
+        #expect(p.state(now: s.clock.addingTimeInterval(86_400)).rested.isEmpty)
+        #expect(p.state(now: s.clock.addingTimeInterval(2 * 86_400)).rested == [1])
+    }
+
+    @Test func aRestAtTheEndCompletesTheCycleByItself() throws {
+        let s = try Store()
+        let a = s.routine("A"), b = s.routine("B")
+        let p = s.program([a, b, nil])
+        s.log(a, program: p, slot: p.cycle[0])
+        s.log(b, program: p, slot: p.cycle[1])
+        #expect(p.cyclesCompleted == 0)
+        p.rollOver(now: s.clock.addingTimeInterval(2 * 86_400))
+        #expect(p.cyclesCompleted == 1)
+        #expect(p.restsTaken == 1)
+        #expect(p.progress.done == 0)
+        #expect(p.nextUp?.routine === a)
+    }
+
+    @Test func restSlotsSurviveANewVersion() throws {
+        let s = try Store()
+        let a = s.routine("A"), b = s.routine("B")
+        let p = s.program([a, nil, b])
+        s.log(a, program: p, slot: p.cycle[0])
+        p.addRest(in: s.context)
+        #expect(p.currentVersion?.number == 2)
+        #expect(p.cycle.map(\.title) == ["A", "Rest", "B", "Rest"])
     }
 
     @Test func onlyOneProgramIsActive() throws {

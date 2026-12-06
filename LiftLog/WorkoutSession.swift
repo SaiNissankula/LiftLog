@@ -98,7 +98,8 @@ final class WorkoutSession {
         let w = Workout(name: routine.name, routine: routine)
         context.insert(w)
         if let program = Program.active(in: context) {
-            let next = program.nextUp
+            program.rollOver()
+            let next = program.nextWorkout
             if let target = slot ?? (next?.routine === routine ? next : nil),
                target.routine === routine, target.version === program.currentVersion {
                 w.programVersion = target.version
