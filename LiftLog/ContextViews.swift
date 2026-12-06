@@ -56,7 +56,7 @@ struct ContextPane: View {
 
     private func cyclePin(forward: Bool) {
         guard session.pane != .summary else { return }
-        let all: [PanePin?] = [nil] + PanePin.allCases
+        let all: [PanePin?] = [nil] + PanePin.available
         let i = all.firstIndex(of: session.pin) ?? 0
         let n = (i + (forward ? 1 : all.count - 1)) % all.count
         session.pin = all[n]
@@ -65,7 +65,7 @@ struct ContextPane: View {
     /// Big pill buttons, inset from the bottom edge: easy to hit mid-set.
     private var pinDots: some View {
         HStack(spacing: 6) {
-            ForEach(Array(([nil] + PanePin.allCases.map { Optional($0) }).enumerated()), id: \.offset) { _, p in
+            ForEach(Array(([nil] + PanePin.available.map { Optional($0) }).enumerated()), id: \.offset) { _, p in
                 let on = session.pin == p
                 Button {
                     Feedback.select()
@@ -302,7 +302,10 @@ struct PreSetView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 12))
             }
+            #if !APPCLIP
+            // The App Clip keeps no history (#97).
             LastSessionCard(we: we)
+            #endif
             LoadCard(we: we, big: false)
         }
     }
@@ -671,7 +674,9 @@ struct ExerciseDoneView: View {
                 }
                 .buttonStyle(GymButtonStyle(prominent: true))
             }
+            #if !APPCLIP
             TrendCard(exercise: done.exercise, highlight: done.workout)
+            #endif
         }
     }
 }
@@ -749,8 +754,12 @@ struct SummaryView: View {
                         }
                     }
                 }
+                #if APPCLIP
+                ExerciseBests(workout: w)
+                #else
                 MuscleVolume(workout: w)
                 ProgramEndEarly(workout: w)
+                #endif
                 VStack(spacing: 10) {
                     Button {
                         session.save()
@@ -824,6 +833,31 @@ struct MuscleVolume: View {
     }
 }
 
+/// Each exercise's best set, for the App Clip's summary (#97).
+struct ExerciseBests: View {
+    let workout: Workout
+
+    var body: some View {
+        let rows = workout.ordered.filter { $0.completedSetCount > 0 }
+        if !rows.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Best sets").font(.headline)
+                ForEach(rows) { we in
+                    let best = we.completedSets.filter { $0.kind.counts }.max { $0.score < $1.score }
+                    HStack {
+                        Text(we.name).lineLimit(1)
+                        Spacer(minLength: 8)
+                        Text("\(we.completedSetCount) sets · \(best?.fullLabel ?? "–")")
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                    .font(.subheadline)
+                }
+            }
+        }
+    }
+}
+
 struct PRBannerView: View {
     let banner: PRBanner
 
@@ -885,7 +919,9 @@ struct SessionDashboard: View {
                 muscles(p.muscles)
             }
             .animation(.snappy(duration: 0.22), value: p.done)
+            #if !APPCLIP
             .onAppear { NowPlaying.shared.start() }
+            #endif
         }
     }
 

@@ -11,7 +11,12 @@ public nonisolated struct SharedProgram: Codable, Equatable, Sendable {
     public static let fileExtension = "liftlog"
     public static let utTypeIdentifier = "com.sainissankula.liftlog.program"
     public static let urlScheme = "liftlog"
-    public static let messageBaseURL = "https://github.com/SaiNissankula/LiftLog"
+    /// The domain share links and the App Clip live on (#97). The Xcode project's
+    /// `LIFTLOG_LINK_DOMAIN` build setting (used by the entitlements) must match; a test checks it.
+    public static let linkDomain = "sainissankula.github.io"
+    /// Share links open the App Clip when LiftLog isn't installed. Older links on
+    /// github.com/SaiNissankula/LiftLog still decode: only the `?p=` query matters.
+    public static let messageBaseURL = "https://\(linkDomain)/r"
     public static let queryKey = "p"
     public static let appGroup = "group.com.sainissankula.liftlog"
 
@@ -449,6 +454,20 @@ public struct ProgramImportResult {
 
 public extension SharedProgram {
     init(program: Program) {
+        self = Self.pack(name: program.name,
+                         cycle: program.cycle.prefix(Program.maxSlots).map { $0.isRest ? nil : $0.routine })
+    }
+
+    /// One routine as a one-slot program: what "Share routine" sends and the App Clip runs (#97).
+    init(routine: Routine) {
+        self = Self.pack(name: routine.name, cycle: [routine])
+    }
+
+    /// True for a one-routine share: no rest days, one workout.
+    var isSingleRoutine: Bool { slots.count == 1 && !slots[0].isRest }
+
+    /// Packs a cycle (nil = rest day). Routines and exercises used more than once are stored once.
+    private static func pack(name: String, cycle: [Routine?]) -> SharedProgram {
         var routineMap: [PersistentIdentifier: Int] = [:]
         var routineSpecs: [RoutineSpec] = []
         var exerciseMap: [PersistentIdentifier: Int] = [:]
@@ -499,15 +518,14 @@ public extension SharedProgram {
             return idx
         }
 
-        let builtSlots: [Slot] = program.cycle.prefix(Program.maxSlots).map { slot in
-            if slot.isRest { return Slot(routine: nil) }
-            guard let routine = slot.routine else { return Slot(routine: nil) }
+        let builtSlots: [Slot] = cycle.map { routine in
+            guard let routine else { return Slot(routine: nil) }
             return Slot(routine: routineIndex(for: routine))
         }
 
-        self.init(
+        return SharedProgram(
             version: Self.currentVersion,
-            name: program.name,
+            name: name,
             slots: builtSlots,
             routines: routineSpecs,
             exercises: exerciseSpecs
@@ -568,21 +586,23 @@ public extension SharedProgram {
         }.min(by: canonicalOrder)
     }
 
-    /// Copies the program into `context` as an inactive `Program` with fresh `Routine` copies.
-    /// Matches existing exercises by `uid`, `seedKey`, or name + equipment, and creates unknown ones as custom exercises.
-    @discardableResult
-    func importInto(_ context: ModelContext, asCopy: Bool = false) throws -> ProgramImportResult {
-        let valid = try validated()
+    /// Finds or creates the library exercise for each payload exercise (all of them, or only
+    /// `indices`). Matches by `uid`, `seedKey`, then name + equipment, like `importInto`; unknown
+    /// exercises are created as custom ones. Keys are indices into `exercises`.
+    func resolveExercises(_ indices: Set<Int>? = nil,
+                          in context: ModelContext) -> (exercises: [Int: Exercise], newNames: [String]) {
         SeedData.assignSeedKeys(context)
         var library = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []
         let activeUnit = UnitSync.settings(in: context)?.unit ?? Units.current
         var newNames: [String] = []
+        var resolved: [Int: Exercise] = [:]
 
-        func resolveExercise(_ spec: ExerciseSpec) -> Exercise {
+        for (idx, spec) in exercises.enumerated() where indices?.contains(idx) ?? true {
             let trimmed = spec.name.trimmingCharacters(in: .whitespacesAndNewlines)
             let name = trimmed.isEmpty ? "Exercise" : trimmed
             if let match = Self.matchExercise(spec, in: library) {
-                return match
+                resolved[idx] = match
+                continue
             }
             let primary = spec.primary.map(Muscles.normalized).filter { !$0.isEmpty }
             let secondary = spec.secondary.map(Muscles.normalized)
@@ -605,27 +625,50 @@ public extension SharedProgram {
             context.insert(created)
             library.append(created)
             newNames.append(name)
-            return created
+            resolved[idx] = created
         }
+        return (resolved, newNames)
+    }
 
-        let resolvedExercises = valid.exercises.map(resolveExercise)
-
-        let createdRoutines: [Routine] = valid.routines.map { rSpec in
-            let rName = rSpec.name.trimmingCharacters(in: .whitespacesAndNewlines)
-            let routine = Routine(name: rName.isEmpty ? "Workout" : rName)
-            context.insert(routine)
-            for itemSpec in rSpec.items where resolvedExercises.indices.contains(itemSpec.exercise) {
-                let item = routine.insert(resolvedExercises[itemSpec.exercise], in: context)
-                item.targetSets = max(1, itemSpec.sets)
-                let low = max(1, itemSpec.repLow)
-                item.repLow = low
-                item.repHigh = max(low, itemSpec.repHigh)
-                item.targetRPE = itemSpec.rpe
-                item.restSeconds = max(0, itemSpec.rest)
-                item.supersetGroup = itemSpec.superset
-            }
-            return routine
+    /// A fresh `Routine` from one routine of the payload, items filled in from `exercises`.
+    private func makeRoutine(_ rSpec: RoutineSpec, exercises: [Int: Exercise],
+                             in context: ModelContext) -> Routine {
+        let rName = rSpec.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let routine = Routine(name: rName.isEmpty ? "Workout" : rName)
+        context.insert(routine)
+        for itemSpec in rSpec.items {
+            guard let ex = exercises[itemSpec.exercise] else { continue }
+            let item = routine.insert(ex, in: context)
+            item.targetSets = max(1, itemSpec.sets)
+            let low = max(1, itemSpec.repLow)
+            item.repLow = low
+            item.repHigh = max(low, itemSpec.repHigh)
+            item.targetRPE = itemSpec.rpe
+            item.restSeconds = max(0, itemSpec.rest)
+            item.supersetGroup = itemSpec.superset
         }
+        return routine
+    }
+
+    /// Copies one routine of the payload into `context` as a plain routine (no program): how the
+    /// App Clip runs a share and how the full app takes the App Clip's routine over (#97).
+    /// Only that routine's exercises are matched or created. Not saved: the caller saves.
+    func importRoutine(at index: Int, into context: ModelContext) throws -> (routine: Routine, exercises: [Int: Exercise]) {
+        let valid = try validated()
+        guard valid.routines.indices.contains(index) else { throw ShareError.unreadable }
+        let rSpec = valid.routines[index]
+        let (resolved, _) = valid.resolveExercises(Set(rSpec.items.map(\.exercise)), in: context)
+        return (valid.makeRoutine(rSpec, exercises: resolved, in: context), resolved)
+    }
+
+    /// Copies the program into `context` as an inactive `Program` with fresh `Routine` copies.
+    /// Matches existing exercises by `uid`, `seedKey`, or name + equipment, and creates unknown ones as custom exercises.
+    @discardableResult
+    func importInto(_ context: ModelContext, asCopy: Bool = false) throws -> ProgramImportResult {
+        let valid = try validated()
+        let (resolved, newNames) = valid.resolveExercises(in: context)
+
+        let createdRoutines: [Routine] = valid.routines.map { valid.makeRoutine($0, exercises: resolved, in: context) }
 
         let targetName = finalProgramName(in: context, asCopy: asCopy)
         let program = Program.make(named: targetName, in: context)

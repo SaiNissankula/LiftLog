@@ -34,28 +34,11 @@ struct WorkoutView: View {
                     Color.clear.frame(width: split.gap)
                     Group {
                         if session.picking {
-                            ExercisePicker(onClose: { session.picking = false }) { session.add(exercises: $0) }
-                                .transition(.move(edge: .trailing).combined(with: .opacity))
+                            pickerPane
                         } else if session.pane == .summary {
                             ContextPane(wide: true)
                         } else {
-                            // Top: the whole workout. Bottom: whatever this moment needs.
-                            VStack(spacing: 0) {
-                                ScrollView {
-                                    // With music playing, the dashboard tightens so both fit in 40%.
-                                    VStack(spacing: 10) {
-                                        SessionDashboard(compact: NowPlaying.shared.hasTrack)
-                                        MusicCard()
-                                    }
-                                    .padding(.horizontal, 20)
-                                    .padding(.vertical, 14)
-                                }
-                                .scrollBounceBehavior(.basedOnSize)
-                                .frame(height: geo.size.height * dashboardShare)
-                                Divider()
-                                ContextPane(wide: true, big: false)
-                            }
-                            .transition(.opacity)
+                            dashboardAndContext(geo)
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -64,6 +47,7 @@ struct WorkoutView: View {
             }
             .animation(.snappy, value: session.contextExpanded)
             .animation(.snappy, value: session.picking)
+            #if !APPCLIP
             // One column: the picker is a full-height sheet. Wide: it lives in the right pane.
             .sheet(isPresented: Binding(get: { session.picking && !wide },
                                         set: { if !$0 { session.picking = false } })) {
@@ -71,7 +55,40 @@ struct WorkoutView: View {
                     .presentationDetents([.large])
                     .presentationDragIndicator(.visible)
             }
+            #endif
         }
+    }
+
+    /// The exercise picker in the right pane. The App Clip runs one routine as shared: no picker (#97).
+    @ViewBuilder private var pickerPane: some View {
+        #if !APPCLIP
+        ExercisePicker(onClose: { session.picking = false }) { session.add(exercises: $0) }
+            .transition(.move(edge: .trailing).combined(with: .opacity))
+        #endif
+    }
+
+    /// Top: the whole workout. Bottom: whatever this moment needs.
+    private func dashboardAndContext(_ geo: GeometryProxy) -> some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                // With music playing, the dashboard tightens so both fit in 40%.
+                VStack(spacing: 10) {
+                    #if APPCLIP
+                    SessionDashboard()
+                    #else
+                    SessionDashboard(compact: NowPlaying.shared.hasTrack)
+                    MusicCard()
+                    #endif
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 14)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(height: geo.size.height * dashboardShare)
+            Divider()
+            ContextPane(wide: true, big: false)
+        }
+        .transition(.opacity)
     }
 
     /// Splits at the fold when the system reports one (`.division`), else in the middle.
@@ -89,7 +106,9 @@ struct WorkoutView: View {
 
 struct LogPane: View {
     @Environment(WorkoutSession.self) private var session
+    #if !APPCLIP
     @Environment(ProgramInbox.self) private var inbox: ProgramInbox?
+    #endif
     let wide: Bool
     @State private var confirmDiscard = false
 
@@ -98,6 +117,7 @@ struct LogPane: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 14) {
+                        #if !APPCLIP
                         if let notice = inbox?.midWorkoutNotice {
                             HStack(spacing: 8) {
                                 Image(systemName: "checkmark.circle.fill")
@@ -112,12 +132,14 @@ struct LogPane: View {
                             .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 10))
                             .onTapGesture { inbox?.dismissMidWorkoutNotice() }
                         }
+                        #endif
                         header(workout)
                         ForEach(workout.ordered) { we in
                             ExerciseCard(we: we, isCurrent: session.current === we)
                                 .id(we.persistentModelID)
                                 .transition(.opacity.combined(with: .move(edge: .bottom)))
                         }
+                        #if !APPCLIP
                         Button {
                             Feedback.tap()
                             session.picking = true
@@ -127,6 +149,7 @@ struct LogPane: View {
                                 .padding(.vertical, 12)
                         }
                         .buttonStyle(.bordered)
+                        #endif
                         Button("Discard workout", role: .destructive) { confirmDiscard = true }
                             .font(.footnote)
                             .padding(.top, 8)
@@ -207,18 +230,27 @@ struct BottomBar: View {
                 .tint(.liftGreen)
                 .foregroundStyle(.black)
             } else {
+                #if APPCLIP
+                // Every set ticked: Finish is the one thing left.
+                Label("All sets ticked", systemImage: "checkmark.circle.fill")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.liftGreen)
+                #else
                 Button { Feedback.tap(); session.picking = true } label: {
                     Label("Add exercise", systemImage: "plus")
                         .padding(.vertical, 10)
                 }
                 .buttonStyle(.borderedProminent)
+                #endif
             }
             Spacer(minLength: 4)
+            #if !APPCLIP
             Button { Feedback.tap(); session.picking = true } label: {
                 Image(systemName: "plus").padding(6)
             }
             .buttonStyle(.bordered)
             .accessibilityLabel("Add exercise")
+            #endif
             Button("Finish") { Feedback.tap(); session.finish() }
                 .buttonStyle(.bordered)
                 .fontWeight(.semibold)
@@ -307,11 +339,14 @@ struct ExerciseCard: View {
                     }
                 }
             }
+            #if !APPCLIP
+            // The App Clip runs the routine as shared: no supersets, reordering or removing (#97).
             Button(we.supersetGroup == nil ? "Superset with next" : "Remove superset",
                    systemImage: "link") { session.toggleSuperset(we) }
             Button("Move up", systemImage: "arrow.up") { session.move(we, by: -1) }
             Button("Move down", systemImage: "arrow.down") { session.move(we, by: 1) }
             Button("Remove exercise", systemImage: "trash", role: .destructive) { session.remove(we) }
+            #endif
         } label: {
             Image(systemName: "ellipsis.circle")
                 .font(.title3)
@@ -677,7 +712,9 @@ struct ContextOverlay: View {
             if session.pane != .summary {
                 VStack(spacing: 10) {
                     SessionDashboard(compact: true)
+                    #if !APPCLIP
                     MusicCard(compact: true)
+                    #endif
                 }
                 .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
                 Divider()

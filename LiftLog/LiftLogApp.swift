@@ -26,6 +26,9 @@ struct LiftLogApp: App {
         (container, storeProblem) = StoreLoader.open(cloud: CloudSync.enabled)
         if CloudSync.enabled, storeProblem == nil { SyncMonitor.shared.start() }
         SeedData.seedIfNeeded(container.mainContext)
+        // What the App Clip logged before this install (#97). Before maintenance, so a workout
+        // logged in another unit is converted with the rest.
+        ClipWelcome.importFromClip(container.mainContext)
         // IDs, merged library copies, history snapshots and one weight unit (#65, #66, #72).
         StoreMaintenance.run(container.mainContext)
         syncObserver = StoreMaintenance.runAfterSyncs(container)

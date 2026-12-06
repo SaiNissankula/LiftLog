@@ -5,7 +5,7 @@ import sys
 
 MOBILE = (
     "LiftLog", "LiftLogWatch", "LiftLogWidgets", "LiftLogWatchWidgets",
-    "LiftLogMessages", "WatchShared", "MessagesShared", "Shared", "Config", "LiftLog.xcodeproj",
+    "LiftLogMessages", "LiftLogClip", "WatchShared", "MessagesShared", "Shared", "Config", "LiftLog.xcodeproj",
 )
 
 
