@@ -12,22 +12,76 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    name: Build and unit tests
-    runs-on: xcode-27
-    timeout-minutes: 30
+  changes:
+    name: Did code change
+    runs-on: ubuntu-latest
     outputs:
-      test_count: ${{ steps.count.outputs.label }}
+      code: ${{ steps.diff.outputs.code }}
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+          persist-credentials: false
+
+      # Code: Swift, Xcode project and package files, entitlements, plists, privacy manifests,
+      # asset catalogs, build settings, schemes, CI scripts and workflows.
+      # Docs, the roadmap, the wiki and images are not code.
+      - name: Compare with the base
+        id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          code=true
+          case "$EVENT" in
+            pull_request) base="$PR_BASE"; head="$PR_HEAD"; range="$base...$head" ;;
+            push) base="$BEFORE"; head="$AFTER"; range="$base..$head" ;;
+            *) base="" ;;
+          esac
+          if [ -n "$base" ] && [ "$base" != "0000000000000000000000000000000000000000" ] \
+             && git cat-file -e "$base^{commit}" 2>/dev/null \
+             && files=$(git diff --name-only "$range"); then
+            echo "Changed files:"; echo "$files"
+            pattern='\.(swift|pbxproj|entitlements|plist|xcprivacy|xcconfig|xcscheme|xcstrings|strings|h|m)$|\.xcodeproj/|\.xcassets/|(^|/)Package\.(swift|resolved)$|^scripts/|^\.github/|^\.changes/'
+            if ! echo "$files" | grep -qE "$pattern"; then code=false; fi
+          else
+            echo "No usable base to compare with, so treat it as a code change."
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
+  test:
+    name: Build and unit tests
+    needs: changes
+    # Runs even if the change check fails, and then builds and tests everything.
+    if: ${{ !cancelled() }}
+    # A change with no code still reports this required check, quickly, on Linux.
+    runs-on: ${{ needs.changes.outputs.code == 'false' && 'ubuntu-latest' || 'xcode-27' }}
+    timeout-minutes: 30
+    outputs:
+      test_count: ${{ steps.count.outputs.label || steps.skip.outputs.label }}
+    steps:
+      - name: No code changed, skipping
+        id: skip
+        if: needs.changes.outputs.code == 'false'
+        run: |
+          echo "No code changed, so the build, tests and TestFlight upload are skipped."
+          echo "label=skipped: no code changes" >> "$GITHUB_OUTPUT"
+          echo "## skipped: no code changes" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/checkout@v5
+        if: needs.changes.outputs.code != 'false'
+        with:
+          fetch-depth: 0
 
       - name: Validate TestFlight version choice
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && needs.changes.outputs.code != 'false'
         run: python3 -I scripts/ci/release_version.py --check-pr
 
       - name: Pick the newest Xcode 27
+        if: needs.changes.outputs.code != 'false'
         run: |
           XCODE=$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)
           echo "Using $XCODE"
@@ -35,9 +89,11 @@ jobs:
           xcodebuild -version
 
       - name: Deployment targets run on the public OS releases (#73)
+        if: needs.changes.outputs.code != 'false'
         run: scripts/ci/check-deployment-targets.sh
 
       - name: Pick an iPhone simulator
+        if: needs.changes.outputs.code != 'false'
         id: sim
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 -c '
@@ -52,11 +108,13 @@ jobs:
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
 
       - name: LiftLogKit package tests, including the store safety tests (macOS)
+        if: needs.changes.outputs.code != 'false'
         run: |
           mkdir -p build
           swift test --xunit-output build/kit.xml
 
       - name: Build the Mac app
+        if: needs.changes.outputs.code != 'false'
         run: |
           mkdir -p build
           status=0
@@ -73,6 +131,7 @@ jobs:
           exit $status
 
       - name: Test
+        if: needs.changes.outputs.code != 'false'
         run: |
           mkdir -p build
           status=0
@@ -90,16 +149,16 @@ jobs:
           exit $status
 
       - name: Report
-        if: always() && hashFiles('build/Tests.xcresult/Info.plist') != ''
+        if: always() && needs.changes.outputs.code != 'false' && hashFiles('build/Tests.xcresult/Info.plist') != ''
         run: python3 -I scripts/ci/xcresult_report.py build/Tests.xcresult build/junit.xml "$GITHUB_STEP_SUMMARY"
 
       - name: Count app and package tests
         id: count
-        if: always()
+        if: always() && needs.changes.outputs.code != 'false'
         run: python3 -I scripts/ci/test_counts.py
 
       - name: Keep the results
-        if: always()
+        if: always() && needs.changes.outputs.code != 'false'
         uses: actions/upload-artifact@v5
         with:
           name: test-results-${{ github.run_number }}
@@ -122,8 +181,8 @@ jobs:
         run: test "${{ needs.test.result }}" = success
 
   testflight:
-    needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [changes, test]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.code != 'false'
     name: Upload to TestFlight
     runs-on: xcode-27
     permissions:

@@ -1,6 +1,7 @@
 import LiftLogKit
 import SwiftData
 import SwiftUI
+import UniformTypeIdentifiers
 
 enum SidebarItem: Hashable {
     case routine(Routine)
@@ -15,15 +16,47 @@ struct ContentView: View {
     @Query(filter: #Predicate<Workout> { $0.endedAt != nil }, sort: \Workout.startedAt, order: .reverse)
     private var workouts: [Workout]
     @State private var selection: SidebarItem?
+    @State private var pendingImport: SharedProgram?
+    @State private var importError: String?
+    @State private var choosingImportFile = false
+    @State private var exportDocument: LiftLogProgramDocument?
+    @State private var exportFilename = "Program"
+    @State private var exportingFile = false
 
     var body: some View {
         NavigationSplitView {
             List(selection: $selection) {
+                if let pending = pendingImport {
+                    Section {
+                        MacPendingProgramCard(shared: pending) { imported in
+                            pendingImport = nil
+                            importError = nil
+                            selection = .program(imported)
+                        } onDismiss: {
+                            pendingImport = nil
+                        }
+                    }
+                } else if let importError {
+                    Section {
+                        HStack {
+                            Label(importError, systemImage: "exclamationmark.triangle.fill")
+                                .font(.caption)
+                                .foregroundStyle(.orange)
+                            Spacer()
+                            Button("Dismiss") { self.importError = nil }
+                                .buttonStyle(.borderless)
+                                .font(.caption)
+                        }
+                    }
+                }
                 Section("Programs") {
                     ForEach(programs) { program in
                         ProgramSidebarRow(program: program)
                             .tag(SidebarItem.program(program))
                             .contextMenu {
+                                Button("Export .liftlog…") { startExport(program) }
+                                    .disabled(!program.canShare)
+                                Divider()
                                 Button("Delete", role: .destructive) { delete(program) }
                             }
                     }
@@ -71,6 +104,10 @@ struct ContentView: View {
                     Button { newProgram() } label: { Label("New Program", systemImage: "repeat") }
                         .help("New program (⇧⌘N)")
                 }
+                ToolbarItem {
+                    Button { choosingImportFile = true } label: { Label("Import Program", systemImage: "square.and.arrow.down") }
+                        .help("Import a .liftlog program file (⌘O)")
+                }
             }
             .onDeleteCommand {
                 switch selection {
@@ -90,17 +127,32 @@ struct ContentView: View {
                 ProgramBuilder(program: program)
                     .id(program.persistentModelID)
             case nil:
-                ContentUnavailableView {
-                    Label("Build a routine", systemImage: "list.bullet.rectangle")
-                } description: {
-                    Text("Create a routine, then drag exercises from the library into it. It syncs to LiftLog on your iPhone.")
-                } actions: {
-                    Button("New Routine") { newRoutine() }.buttonStyle(.borderedProminent)
+                if let pending = pendingImport {
+                    MacSharedProgramPreview(program: pending)
+                } else {
+                    ContentUnavailableView {
+                        Label("Build a routine", systemImage: "list.bullet.rectangle")
+                    } description: {
+                        Text("Create a routine, then drag exercises from the library into it. It syncs to LiftLog on your iPhone.")
+                    } actions: {
+                        Button("New Routine") { newRoutine() }.buttonStyle(.borderedProminent)
+                    }
                 }
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .newRoutine)) { _ in newRoutine() }
         .onReceive(NotificationCenter.default.publisher(for: .newProgram)) { _ in newProgram() }
+        .onReceive(NotificationCenter.default.publisher(for: .importProgram)) { _ in choosingImportFile = true }
+        .onOpenURL { url in loadIncomingURL(url) }
+        .fileImporter(isPresented: $choosingImportFile,
+                      allowedContentTypes: [SharedProgram.contentType, .json, .data]) { res in
+            guard case .success(let url) = res else { return }
+            loadIncomingURL(url)
+        }
+        .fileExporter(isPresented: $exportingFile,
+                      document: exportDocument,
+                      contentType: SharedProgram.contentType,
+                      defaultFilename: exportFilename) { _ in }
         .onAppear {
             #if DEBUG
             if CommandLine.arguments.contains("-showProgram"), let p = programs.first {
@@ -138,6 +190,25 @@ struct ContentView: View {
         if selection == .program(program) { selection = nil }
         context.delete(program)
         context.saveOrReport()
+    }
+
+    private func startExport(_ program: Program) {
+        guard program.canShare else { return }
+        let shared = SharedProgram(program: program)
+        exportDocument = LiftLogProgramDocument(program: shared)
+        exportFilename = shared.displayName
+        exportingFile = true
+    }
+
+    private func loadIncomingURL(_ url: URL) {
+        do {
+            pendingImport = try SharedProgram.decode(from: url)
+            importError = nil
+            selection = nil
+        } catch {
+            importError = error.localizedDescription
+            pendingImport = nil
+        }
     }
 
     private func duplicate(_ routine: Routine) {
