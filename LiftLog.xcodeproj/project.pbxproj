@@ -102,6 +102,12 @@
 			path = LiftLogTests;
 			sourceTree = "<group>";
 		};
+		A10000000000000000530007 /* LiftLogKit */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			name = LiftLogKit;
+			path = LiftLogKit/Sources/LiftLogKit;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -146,6 +152,7 @@
 				A10000000000000000530005 /* LiftLogWatch */,
 				A10000000000000000470003 /* Config */,
 				A10000000000000000530006 /* LiftLogTests */,
+				A10000000000000000530007 /* LiftLogKit */,
 				A10000000000000000470002 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -195,6 +202,7 @@
 				A10000000000000000530001 /* LiftLog */,
 				A10000000000000000530002 /* Shared */,
 				A10000000000000000530004 /* WatchShared */,
+				A10000000000000000530007 /* LiftLogKit */,
 			);
 			name = LiftLog;
 			productName = LiftLog;

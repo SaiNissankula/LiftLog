@@ -1,9 +1,9 @@
 import Foundation
 import SwiftUI
 
-nonisolated enum Lift {
+public nonisolated enum Lift: Sendable {
     /// Epley, RPE-adjusted: reps in reserve (10 − RPE) are added to the reps done.
-    static func e1RM(weight: Double, reps: Int, rpe: Double?) -> Double {
+    public static func e1RM(weight: Double, reps: Int, rpe: Double?) -> Double {
         guard weight > 0, reps > 0 else { return 0 }
         let rir = rpe.map { max(0, 10 - $0) } ?? 0
         let effective = Double(reps) + rir
@@ -12,7 +12,7 @@ nonisolated enum Lift {
     }
 
     /// Warmup ramp toward a working weight, rounded to the smallest plate jump.
-    static func warmupRamp(to working: Double, bar: Double, step: Double) -> [(weight: Double, reps: Int)] {
+    public static func warmupRamp(to working: Double, bar: Double, step: Double) -> [(weight: Double, reps: Int)] {
         guard working > 0 else { return [] }
         let start = max(bar, 0)
         var out: [(Double, Int)] = []
@@ -25,21 +25,21 @@ nonisolated enum Lift {
     }
 }
 
-nonisolated enum RPE {
-    static let values: [Double] = stride(from: 6.0, through: 10.0, by: 0.5).map { $0 }
-    static func format(_ v: Double) -> String {
+public nonisolated enum RPE: Sendable {
+    public static let values: [Double] = stride(from: 6.0, through: 10.0, by: 0.5).map { $0 }
+    public static func format(_ v: Double) -> String {
         v.truncatingRemainder(dividingBy: 1) == 0 ? String(Int(v)) : String(format: "%.1f", v)
     }
 }
 
-nonisolated enum WeightUnit: String, CaseIterable, Identifiable {
+public nonisolated enum WeightUnit: String, CaseIterable, Identifiable, Sendable {
     case lb, kg
-    var id: String { rawValue }
-    var smallestJump: Double { self == .lb ? 5 : 2.5 }
-    var defaultBar: Double { self == .lb ? 45 : 20 }
+    public var id: String { rawValue }
+    public var smallestJump: Double { self == .lb ? 5 : 2.5 }
+    public var defaultBar: Double { self == .lb ? 45 : 20 }
     /// The usual plate in a pin-loaded weight stack.
-    var stackStep: Double { self == .lb ? 10 : 5 }
-    var defaultPlates: [PlateSpec] {
+    public var stackStep: Double { self == .lb ? 10 : 5 }
+    public var defaultPlates: [PlateSpec] {
         switch self {
         case .lb: [45, 35, 25, 10, 5, 2.5].map { PlateSpec(size: $0, pairs: $0 == 45 ? 4 : 2) }
         case .kg: [25, 20, 15, 10, 5, 2.5, 1.25].map { PlateSpec(size: $0, pairs: $0 >= 20 ? 4 : 2) }
@@ -47,36 +47,37 @@ nonisolated enum WeightUnit: String, CaseIterable, Identifiable {
     }
 }
 
-nonisolated enum Units {
-    static var current: WeightUnit {
+public nonisolated enum Units: Sendable {
+    public static var current: WeightUnit {
         WeightUnit(rawValue: UserDefaults.standard.string(forKey: "unit") ?? "lb") ?? .lb
     }
-    static var symbol: String { current.rawValue }
+    public static var symbol: String { current.rawValue }
     /// Carries follow the weight unit: yards with lb, meters with kg.
-    static var distanceSymbol: String { current == .lb ? "yd" : "m" }
-    static var distanceStep: Double { 5 }
+    public static var distanceSymbol: String { current == .lb ? "yd" : "m" }
+    public static var distanceStep: Double { 5 }
 
-    static func format(_ w: Double) -> String {
+    public static func format(_ w: Double) -> String {
         if w.truncatingRemainder(dividingBy: 1) == 0 { return String(Int(w)) }
         let s = String(format: "%.2f", w)
         return s.replacingOccurrences(of: #"\.?0+$"#, with: "", options: .regularExpression)
     }
 
-    static func round(_ w: Double, to step: Double) -> Double {
+    public static func round(_ w: Double, to step: Double) -> Double {
         guard step > 0 else { return w }
         return (w / step).rounded() * step
     }
 }
 
-nonisolated struct PlateSpec: Codable, Hashable, Identifiable {
-    var size: Double
+public nonisolated struct PlateSpec: Codable, Hashable, Identifiable, Sendable {
+    public var size: Double
     /// Number of pairs you own (one per side).
-    var pairs: Int
-    var id: Double { size }
+    public var pairs: Int
+    public var id: Double { size }
+    public init(size: Double, pairs: Int) { self.size = size; self.pairs = pairs }
 }
 
-nonisolated enum PlateInventory {
-    static var plates: [PlateSpec] {
+public nonisolated enum PlateInventory: Sendable {
+    public static var plates: [PlateSpec] {
         get {
             let key = "plates.\(Units.current.rawValue)"
             if let data = UserDefaults.standard.data(forKey: key),
@@ -89,15 +90,15 @@ nonisolated enum PlateInventory {
         }
     }
 
-    struct Load {
-        var perSide: [Double]
-        var achieved: Double
-        var target: Double
-        var exact: Bool { abs(achieved - target) < 0.001 }
+    public struct Load: Sendable {
+        public var perSide: [Double]
+        public var achieved: Double
+        public var target: Double
+        public var exact: Bool { abs(achieved - target) < 0.001 }
     }
 
     /// Greedy per-side load using only the plates you own.
-    static func load(target: Double, bar: Double, plates: [PlateSpec] = plates) -> Load {
+    public static func load(target: Double, bar: Double, plates: [PlateSpec] = plates) -> Load {
         var remaining = (target - bar) / 2
         var side: [Double] = []
         if remaining > 0 {
@@ -116,15 +117,15 @@ nonisolated enum PlateInventory {
 }
 
 /// Pin-loaded weight stacks: which plate the pin goes in, and what's left for an add-on.
-nonisolated enum WeightStack {
-    static func pin(weight: Double, step: Double) -> (plate: Int, extra: Double) {
+public nonisolated enum WeightStack: Sendable {
+    public static func pin(weight: Double, step: Double) -> (plate: Int, extra: Double) {
         guard step > 0 else { return (1, 0) }
         let plate = max(1, Int((weight / step + 0.0001).rounded(.down)))
         return (plate, max(0, weight - Double(plate) * step))
     }
 }
 
-extension TimeInterval {
+public extension TimeInterval {
     var clock: String {
         let t = Int(self.rounded())
         return t >= 3600 ? String(format: "%d:%02d:%02d", t / 3600, (t % 3600) / 60, t % 60)
@@ -132,7 +133,7 @@ extension TimeInterval {
     }
 }
 
-extension Color {
+public extension Color {
     static let liftGreen = Color(red: 0.32, green: 0.78, blue: 0.20)
     static func plate(_ size: Double) -> Color {
         let lb = Units.current == .lb

@@ -1,9 +1,9 @@
 import Foundation
 import SwiftData
 
-enum SeedData {
+public enum SeedData {
     /// Inserts the built-in exercise library once.
-    static func seedIfNeeded(_ context: ModelContext) {
+    public static func seedIfNeeded(_ context: ModelContext) {
         let count = (try? context.fetchCount(FetchDescriptor<Exercise>())) ?? 0
         guard count == 0 else { upgrade(context); return }
         let bar = Units.current.defaultBar
@@ -59,7 +59,7 @@ enum SeedData {
     }
 
     /// Library additions after v1, applied once to existing installs too.
-    static func upgrade(_ context: ModelContext) {
+    public static func upgrade(_ context: ModelContext) {
         let version = UserDefaults.standard.integer(forKey: "seedVersion")
         guard version < 3 else { return }
         let library = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []
