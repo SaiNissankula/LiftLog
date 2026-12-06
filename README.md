@@ -4,6 +4,8 @@
 
 A strength-training logger built for a foldable phone. When the phone is open, the left half is your workout log and the right half shows whatever you need at that moment. An Apple Watch app lets you tick sets and run rest without touching the phone.
 
+**[Roadmap](ROADMAP.md)**: what's next and how I prioritize it. Programs are first.
+
 <p>
   <img src="docs/screenshots/duo-open-resting.png" width="560" alt="Open and held wide: the log on the left, the rest timer on the right">
   <img src="docs/screenshots/duo-closed.png" width="200" alt="Closed: one column with the rest timer pinned to a strip at the top">
