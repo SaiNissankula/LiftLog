@@ -48,19 +48,32 @@ installer_identity=$(security find-identity -v "$keychain" |
 [[ -n "$installer_identity" ]] || { echo 'No trusted Mac Installer Distribution identity in the CI keychain'; exit 1; }
 version=$(python3 -I scripts/ci/release_version.py mac)
 echo "Archiving LiftLog Routine Planner $version"
-xcodebuild archive -project Mac/LiftLogMac.xcodeproj -scheme LiftLogMac -configuration Release \
-  -destination 'generic/platform=macOS' -archivePath "$work/planner.xcarchive" \
-  MARKETING_VERSION="$version" SWIFT_COMPILATION_MODE=singlefile \
-  CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY='Apple Distribution' \
-  PROVISIONING_PROFILE_SPECIFIER='LiftLog CI Mac App Store' \
-  CURRENT_PROJECT_VERSION="$((300000000000 + GITHUB_RUN_ID))"
+# Keep signing material private. Only build and packaging subprocesses use
+# standard installable file modes inside the private working directory.
+(
+  umask 022
+  xcodebuild archive -project Mac/LiftLogMac.xcodeproj -scheme LiftLogMac -configuration Release \
+    -destination 'generic/platform=macOS' -archivePath "$work/planner.xcarchive" \
+    MARKETING_VERSION="$version" SWIFT_COMPILATION_MODE=singlefile \
+    CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY='Apple Distribution' \
+    PROVISIONING_PROFILE_SPECIFIER='LiftLog CI Mac App Store' \
+    CURRENT_PROJECT_VERSION="$((300000000000 + GITHUB_RUN_ID))"
+)
 app="$work/planner.xcarchive/Products/Applications/LiftLogMac.app"
+# Correct restrictive modes on any files copied as-is into the bundle.
+chmod -R go+rX "$app"
 codesign --verify --deep --strict "$app"
+codesign --display --xml --entitlements - "$app" > "$work/app-entitlements.plist"
+[[ "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.icloud-container-environment' "$work/app-entitlements.plist")" == Production ]] ||
+  { echo 'Mac App Store builds must be signed with the Production CloudKit entitlement'; exit 1; }
 
 # The archive already has App Store app signing. Sign its installer separately
 # so Xcode does not need to resolve an automatic installer certificate selector.
 package="$work/LiftLogMac.pkg"
-productbuild --keychain "$keychain" --sign "$installer_identity" \
-  --component "$app" /Applications "$package"
+(
+  umask 022
+  productbuild --keychain "$keychain" --sign "$installer_identity" \
+    --component "$app" /Applications "$package"
+)
 xcrun altool --upload-package "$package" --wait --api-key "$ASC_KEY_ID" \
   --api-issuer "${ASC_ISSUER_ID:?}" --p8-file-path "$key"
