@@ -9,7 +9,7 @@ public enum LiftLogStore {
     public static var schema: Schema {
         Schema([Exercise.self, Routine.self, RoutineExercise.self, Workout.self,
                 WorkoutExercise.self, SetEntry.self, PersonalRecord.self,
-                Program.self, ProgramVersion.self, ProgramSlot.self])
+                Program.self, ProgramVersion.self, ProgramSlot.self, SyncedSettings.self])
     }
 
     /// - Parameters:

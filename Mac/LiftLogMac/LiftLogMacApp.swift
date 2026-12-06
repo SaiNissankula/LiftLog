@@ -5,6 +5,7 @@ import SwiftUI
 @main
 struct LiftLogMacApp: App {
     private let container: ModelContainer
+    private let syncObserver: NSObjectProtocol
 
     init() {
         do {
@@ -21,6 +22,8 @@ struct LiftLogMacApp: App {
         // With iCloud on, the exercise library comes from the phone. Seeding here too would
         // give every exercise twice once both devices sync.
         if !CloudSync.enabled { SeedData.seedIfNeeded(container.mainContext) }
+        StoreMaintenance.run(container.mainContext)
+        syncObserver = StoreMaintenance.runAfterSyncs(container)
         #if DEBUG
         SampleData.loadIfRequested(container.mainContext)
         WindowSnapshot.scheduleIfRequested()
@@ -47,6 +50,7 @@ struct LiftLogMacApp: App {
 
         Settings {
             SettingsView()
+                .modelContainer(container)
         }
     }
 }
@@ -69,15 +73,19 @@ extension Notification.Name {
 }
 
 struct SettingsView: View {
+    @Environment(\.modelContext) private var context
     @AppStorage("unit") private var unit = WeightUnit.lb.rawValue
 
     var body: some View {
         Form {
-            Picker("Weight unit", selection: $unit) {
+            Picker("Weight unit", selection: Binding(get: { unit }, set: { new in
+                UnitSync.choose(WeightUnit(rawValue: new) ?? .lb, in: context)
+                try? context.save()
+            })) {
                 ForEach(WeightUnit.allCases) { Text($0.rawValue).tag($0.rawValue) }
             }
             .pickerStyle(.segmented)
-            Text("Use the same unit as on your iPhone. Weights are stored as numbers in that unit.")
+            Text("Shared with your iPhone through iCloud. Switching converts everything you've logged.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             LabeledContent("iCloud sync", value: CloudSync.enabled ? "On" : "Off in this build (data stays on this Mac)")

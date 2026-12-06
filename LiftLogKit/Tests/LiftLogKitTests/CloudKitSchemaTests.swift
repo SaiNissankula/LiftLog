@@ -54,7 +54,7 @@ struct CloudKitSchemaTests {
     @Test func coversEveryModel() {
         #expect(Set(entities.map(\.name)) == ["Exercise", "Routine", "RoutineExercise", "Workout",
                                               "WorkoutExercise", "SetEntry", "PersonalRecord",
-                                              "Program", "ProgramVersion", "ProgramSlot"])
+                                              "Program", "ProgramVersion", "ProgramSlot", "SyncedSettings"])
     }
 
     /// Turning iCloud on later reopens the same store file. Data written with sync off must

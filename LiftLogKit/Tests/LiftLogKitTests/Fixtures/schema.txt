@@ -12,17 +12,22 @@ Exercise.primaryMuscles: Array<String>
 Exercise.records -> PersonalRecord[]
 Exercise.routineItems -> RoutineExercise[]
 Exercise.secondaryMuscles: Array<String>
+Exercise.seedKey: Optional<String>?
 Exercise.sideRestSeconds: Int
 Exercise.singleBell: Bool
 Exercise.stackStep: Double
 Exercise.trackingRaw: String
+Exercise.uid: String
 Exercise.unilateral: Bool
+Exercise.unitRaw: Optional<String>?
 Exercise.workoutExercises -> WorkoutExercise[]
 PersonalRecord.achievedAt: Date
 PersonalRecord.exercise -> Exercise
 PersonalRecord.kindRaw: String
 PersonalRecord.reps: Int
 PersonalRecord.setEntry -> SetEntry
+PersonalRecord.uid: String
+PersonalRecord.unitRaw: Optional<String>?
 PersonalRecord.value: Double
 PersonalRecord.weight: Double
 Program.breakAnsweredAt: Optional<Date>?
@@ -33,22 +38,26 @@ Program.isActive: Bool
 Program.name: String
 Program.restsSkipped: Int
 Program.restsTaken: Int
+Program.uid: String
 Program.versions -> ProgramVersion[]
 Program.workoutsDropped: Int
 ProgramSlot.isRest: Bool
 ProgramSlot.order: Int
 ProgramSlot.routine -> Routine
+ProgramSlot.uid: String
 ProgramSlot.version -> ProgramVersion
 ProgramVersion.createdAt: Date
 ProgramVersion.number: Int
 ProgramVersion.program -> Program
 ProgramVersion.slots -> ProgramSlot[]
+ProgramVersion.uid: String
 ProgramVersion.workouts -> Workout[]
 Routine.createdAt: Date
 Routine.items -> RoutineExercise[]
 Routine.name: String
 Routine.notes: String
 Routine.programSlots -> ProgramSlot[]
+Routine.uid: String
 Routine.workouts -> Workout[]
 RoutineExercise.exercise -> Exercise
 RoutineExercise.order: Int
@@ -59,6 +68,7 @@ RoutineExercise.routine -> Routine
 RoutineExercise.supersetGroup: Optional<Int>?
 RoutineExercise.targetRPE: Optional<Double>?
 RoutineExercise.targetSets: Int
+RoutineExercise.uid: String
 SetEntry.completedAt: Optional<Date>?
 SetEntry.distance: Double
 SetEntry.index: Int
@@ -67,8 +77,13 @@ SetEntry.records -> PersonalRecord[]
 SetEntry.reps: Int
 SetEntry.rpe: Optional<Double>?
 SetEntry.sideRaw: Optional<String>?
+SetEntry.uid: String
 SetEntry.weight: Double
 SetEntry.workoutExercise -> WorkoutExercise
+SyncedSettings.changedAt: Date
+SyncedSettings.createdAt: Date
+SyncedSettings.uid: String
+SyncedSettings.unitRaw: String
 Workout.countsForProgram: Bool
 Workout.endedAt: Optional<Date>?
 Workout.exercises -> WorkoutExercise[]
@@ -78,7 +93,11 @@ Workout.programSlot: Int
 Workout.programVersion -> ProgramVersion
 Workout.routine -> Routine
 Workout.startedAt: Date
+Workout.uid: String
+Workout.unitRaw: Optional<String>?
+WorkoutExercise.bellsAtLog: Int
 WorkoutExercise.exercise -> Exercise
+WorkoutExercise.exerciseName: String
 WorkoutExercise.notes: String
 WorkoutExercise.order: Int
 WorkoutExercise.repHigh: Optional<Int>?
@@ -87,4 +106,6 @@ WorkoutExercise.restSeconds: Int
 WorkoutExercise.sets -> SetEntry[]
 WorkoutExercise.supersetGroup: Optional<Int>?
 WorkoutExercise.targetRPE: Optional<Double>?
+WorkoutExercise.trackingAtLog: Optional<String>?
+WorkoutExercise.uid: String
 WorkoutExercise.workout -> Workout

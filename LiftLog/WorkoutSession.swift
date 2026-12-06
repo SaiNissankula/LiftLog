@@ -166,6 +166,7 @@ final class WorkoutSession {
             for s in we.orderedSets where !s.isCompleted { context.delete(s) }
             if we.completedSets.isEmpty { context.delete(we) }
         }
+        for we in w.ordered where we.modelContext != nil { we.snapshotExercise() }
         w.endedAt = Date()
         w.programVersion?.program?.workoutSaved(w)
         try? context.save()
