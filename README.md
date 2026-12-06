@@ -60,7 +60,7 @@ Examples from my own sessions:
 
 The loop is still running. The side timer that doesn't always end ([#27](https://github.com/SaiNissankula/LiftLog/issues/27)) and the slightly cropped screens ([#29](https://github.com/SaiNissankula/LiftLog/issues/29)) came from my workouts this week. The full list, with rough numbers, lives in the [friction log](https://github.com/SaiNissankula/LiftLog/issues/30).
 
-I built it with Claude Code as a tool, the way any engineer uses their stack. The observations, pain points, decisions and scope cuts are mine. Going from "this is annoying mid-set" to a working fix that fast is the forward deployed loop I want to run for customers.
+I built it with Claude Code, Codex and Antigravity as tools, the way any engineer uses their stack. The observations, pain points, decisions and scope cuts are mine. Going from "this is annoying mid-set" to a working fix that fast is the forward deployed loop I want to run for customers.
 
 ## Built from the gym floor
 
