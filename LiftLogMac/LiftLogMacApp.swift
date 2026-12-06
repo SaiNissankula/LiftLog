@@ -18,6 +18,7 @@ struct LiftLogMacApp: App {
         #if DEBUG
         SampleData.loadIfRequested(container.mainContext)
         WindowSnapshot.scheduleIfRequested()
+        SyncReport.scheduleIfRequested(container.mainContext)
         #endif
     }
 
@@ -42,8 +43,8 @@ struct LiftLogMacApp: App {
     }
 }
 
-/// iCloud needs the iCloud capability, which needs a paid developer team. Release builds turn it
-/// on with the same container as the iPhone app; Debug builds keep data on this Mac.
+/// iCloud needs the iCloud capability, which needs a paid developer team. Every build turns it
+/// on with the same container as the iPhone app. Debug uses the development environment.
 enum CloudSync {
     static var enabled: Bool {
         #if CLOUDKIT

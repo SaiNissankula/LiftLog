@@ -13,8 +13,8 @@ A routine builder for [LiftLog](https://github.com/SaiNissankula/LiftLog), the s
 
 Both apps use one data model: the **LiftLogKit** Swift package in the [LiftLog repo](https://github.com/SaiNissankula/LiftLog). They also use one iCloud container, `iCloud.com.sainissankula.liftlog`. A model change in LiftLog reaches this app at its next build, so the two can't drift apart.
 
-- **Debug builds** keep data on this Mac. They need no Apple developer account and are signed to run locally.
-- **Release builds** turn on iCloud sync (the `CLOUDKIT` flag and `Config/LiftLogMac-AppStore.entitlements`). They need a paid developer team with the iCloud container added to both app IDs.
+- **Both Debug and Release builds** sync through iCloud (the `CLOUDKIT` flag). Debug uses `Config/LiftLogMac-Dev.entitlements` and CloudKit's development environment. Release uses `Config/LiftLogMac-AppStore.entitlements` and production. Both need the paid developer team. CI builds without signing.
+- Debug also allows the sandbox to reach `com.apple.cloudd`. Without that exception, CloudKit setup failed with "Error connecting to CloudKit daemon" when the app was launched outside Xcode on this macOS beta.
 
 The weight unit is set in Settings (⌘,). Weights are stored as plain numbers in the unit you use on the phone, so set the same one on both.
 
@@ -22,6 +22,6 @@ The weight unit is set in Settings (⌘,). Weights are stored as plain numbers i
 
 Open `LiftLogMac.xcodeproj` in Xcode 27 and run the **LiftLogMac** scheme. Xcode fetches LiftLogKit on its own.
 
-In a Debug build, `-sample` fills an empty store with a routine and one past workout. `-snapshot name.png` saves the window as a PNG in the app's sandboxed temp folder, then quits.
+In a Debug build, `-sample` fills an empty store with a routine and one past workout (only with iCloud off, so samples never sync to the phone). `-syncReport` prints iCloud sync events and store counts for a minute, and `-syncProbe add|remove` writes or deletes a "Mac sync test" routine to check Mac → phone. `-snapshot name.png` saves the window as a PNG in the app's sandboxed temp folder, then quits.
 
 GitHub Actions builds every pull request and every push to main. The data model and routine-editing tests live with LiftLogKit in the LiftLog repo.
