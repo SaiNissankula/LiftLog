@@ -188,6 +188,7 @@ jobs:
       - name: Archive and upload with release Xcode
         env:
           APPLE_STORE_PROFILES: ${{ secrets.APPLE_STORE_PROFILES }}
+          APPLE_STORE_PROFILES_2: ${{ secrets.APPLE_STORE_PROFILES_2 }}
           APPLE_DISTRIBUTION_P12: ${{ secrets.APPLE_DISTRIBUTION_P12 }}
           APPLE_DISTRIBUTION_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_PASSWORD }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
