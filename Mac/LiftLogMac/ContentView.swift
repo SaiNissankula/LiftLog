@@ -5,11 +5,13 @@ import SwiftUI
 enum SidebarItem: Hashable {
     case routine(Routine)
     case workout(Workout)
+    case program(Program)
 }
 
 struct ContentView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \Routine.createdAt) private var routines: [Routine]
+    @Query(sort: \Program.createdAt) private var programs: [Program]
     @Query(filter: #Predicate<Workout> { $0.endedAt != nil }, sort: \Workout.startedAt, order: .reverse)
     private var workouts: [Workout]
     @State private var selection: SidebarItem?
@@ -17,6 +19,19 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView {
             List(selection: $selection) {
+                Section("Programs") {
+                    ForEach(programs) { program in
+                        ProgramSidebarRow(program: program)
+                            .tag(SidebarItem.program(program))
+                            .contextMenu {
+                                Button("Delete", role: .destructive) { delete(program) }
+                            }
+                    }
+                    if programs.isEmpty {
+                        Text("A program repeats a cycle of routines and rest days.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
                 Section("Routines") {
                     ForEach(routines) { routine in
                         RoutineSidebarRow(routine: routine)
@@ -52,9 +67,17 @@ struct ContentView: View {
                     Button { newRoutine() } label: { Label("New Routine", systemImage: "plus") }
                         .help("New routine (⌘N)")
                 }
+                ToolbarItem {
+                    Button { newProgram() } label: { Label("New Program", systemImage: "repeat") }
+                        .help("New program (⇧⌘N)")
+                }
             }
             .onDeleteCommand {
-                if case .routine(let r) = selection { delete(r) }
+                switch selection {
+                case .routine(let r): delete(r)
+                case .program(let p): delete(p)
+                default: break
+                }
             }
         } detail: {
             switch selection {
@@ -63,6 +86,9 @@ struct ContentView: View {
                     .id(routine.persistentModelID)
             case .workout(let workout):
                 WorkoutDetail(workout: workout)
+            case .program(let program):
+                ProgramBuilder(program: program)
+                    .id(program.persistentModelID)
             case nil:
                 ContentUnavailableView {
                     Label("Build a routine", systemImage: "list.bullet.rectangle")
@@ -74,7 +100,14 @@ struct ContentView: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .newRoutine)) { _ in newRoutine() }
+        .onReceive(NotificationCenter.default.publisher(for: .newProgram)) { _ in newProgram() }
         .onAppear {
+            #if DEBUG
+            if CommandLine.arguments.contains("-showProgram"), let p = programs.first {
+                selection = .program(p)
+                return
+            }
+            #endif
             if selection == nil, let first = routines.first { selection = .routine(first) }
         }
     }
@@ -88,6 +121,23 @@ struct ContentView: View {
         context.insert(r)
         try? context.save()
         selection = .routine(r)
+    }
+
+    private func newProgram() {
+        let taken = Set(programs.map(\.name))
+        var name = "New Program"
+        var n = 2
+        while taken.contains(name) { name = "New Program \(n)"; n += 1 }
+        let p = Program.make(named: name, in: context)
+        if !programs.contains(where: \.isActive) { p.activate(in: context) }
+        try? context.save()
+        selection = .program(p)
+    }
+
+    private func delete(_ program: Program) {
+        if selection == .program(program) { selection = nil }
+        context.delete(program)
+        try? context.save()
     }
 
     private func duplicate(_ routine: Routine) {
@@ -116,5 +166,24 @@ private struct RoutineSidebarRow: View {
     private var summary: String {
         let n = routine.orderedItems.count
         return n == 1 ? "1 exercise" : "\(n) exercises"
+    }
+}
+
+private struct ProgramSidebarRow: View {
+    let program: Program
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(program.name.isEmpty ? "Untitled" : program.name)
+            Text(summary).font(.caption).foregroundStyle(program.isActive ? Color.liftGreen : .secondary)
+        }
+    }
+
+    private var summary: String {
+        let cycle = program.cycle
+        let rests = cycle.filter(\.isRest).count
+        var parts = [program.isActive ? "Active" : "Inactive", "\(cycle.count - rests) workouts"]
+        if rests > 0 { parts.append(rests == 1 ? "1 rest day" : "\(rests) rest days") }
+        return parts.joined(separator: " · ")
     }
 }

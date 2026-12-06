@@ -18,6 +18,9 @@ public final class Program {
     /// Rest days taken as planned and stepped over, from completed cycles.
     public var restsTaken: Int = 0
     public var restsSkipped: Int = 0
+    /// Workouts left undone when a cycle was restarted. With the workouts that counted, this
+    /// gives "planned workouts done".
+    public var workoutsDropped: Int = 0
     /// When the long-break question ("resume or restart?") was last answered.
     public var breakAnsweredAt: Date?
     @Relationship(deleteRule: .cascade, inverse: \ProgramVersion.program)
@@ -229,6 +232,7 @@ public extension Program {
     func resumeAfterBreak(now: Date = Date()) { breakAnsweredAt = now }
 
     func restartCycle(now: Date = Date()) {
+        workoutsDropped += remaining.filter { !$0.isRest }.count
         cycleStartedAt = now
         breakAnsweredAt = now
     }
@@ -286,6 +290,17 @@ public extension Program {
         append(in: context) { ProgramSlot(restAt: $0) }
     }
 
+    /// Puts a routine, or a rest day when `routine` is nil, at `index` in the cycle (the end when
+    /// nil or past it). False when the cycle is already full. The Mac builder drops slots this way.
+    @discardableResult
+    func insert(_ routine: Routine?, at index: Int?, in context: ModelContext) -> Bool {
+        let made = routine.map { r in append(in: context) { ProgramSlot(routine: r, order: $0) } }
+            ?? append(in: context) { ProgramSlot(restAt: $0) }
+        guard made, let index, index < cycle.count - 1 else { return made }
+        move(fromOffsets: IndexSet(integer: cycle.count - 1), toOffset: max(index, 0), in: context)
+        return true
+    }
+
     private func append(in context: ModelContext, _ make: (Int) -> ProgramSlot) -> Bool {
         guard cycle.count < Self.maxSlots else { return false }
         let v = editableVersion(in: context)
@@ -336,6 +351,63 @@ public extension Program {
     var routines: [Routine] {
         var seen = Set<PersistentIdentifier>()
         return cycle.compactMap(\.routine).filter { seen.insert($0.persistentModelID).inserted }
+    }
+}
+
+// MARK: - Balance and adherence
+
+/// Sets for one muscle: done in the last seven days against planned per cycle.
+public nonisolated struct MuscleBalance: Sendable, Equatable {
+    public let muscle: String
+    public let done: Int
+    public let planned: Int
+
+    public init(muscle: String, done: Int, planned: Int) {
+        self.muscle = muscle
+        self.done = done
+        self.planned = planned
+    }
+}
+
+public extension Program {
+    /// The rolling seven days that end now, so it runs from this weekday last week to today
+    /// (Sai, Dec 6: "wed to wed").
+    static func lastSevenDays(now: Date = Date()) -> DateInterval {
+        DateInterval(start: Calendar.current.date(byAdding: .day, value: -7, to: now) ?? now, end: now)
+    }
+
+    /// Working sets per muscle from every finished workout in `window`, program or not, next to
+    /// the sets the cycle plans. Planned muscles come first, most planned first. Passive: it's
+    /// shown, never nudged.
+    func balance(workouts: [Workout], in window: DateInterval) -> [MuscleBalance] {
+        var done: [String: Int] = [:]
+        for w in workouts {
+            guard let end = w.endedAt, window.contains(end) else { continue }
+            for we in w.ordered {
+                let n = we.completedSetCount
+                if n > 0 { done[we.exercise?.primaryMuscle ?? "Other", default: 0] += n }
+            }
+        }
+        let plan = plannedSets
+        let planned = Dictionary(plan.map { ($0.muscle, $0.sets) }, uniquingKeysWith: +)
+        let extra = done.keys.filter { planned[$0] == nil }
+            .sorted { done[$0]! != done[$1]! ? done[$0]! > done[$1]! : $0 < $1 }
+        return (plan.map(\.muscle) + extra).map {
+            MuscleBalance(muscle: $0, done: done[$0] ?? 0, planned: planned[$0] ?? 0)
+        }
+    }
+
+    /// Workouts that counted, against those plus the ones dropped by a restart. Nil before any.
+    var plannedWorkoutsDone: (done: Int, planned: Int)? {
+        let done = countedWorkouts.count
+        let planned = done + workoutsDropped
+        return planned == 0 ? nil : (done, planned)
+    }
+
+    /// Rest days taken as planned, out of all rest days in completed cycles. Nil before any.
+    var restsAsPlanned: (taken: Int, planned: Int)? {
+        let planned = restsTaken + restsSkipped
+        return planned == 0 ? nil : (restsTaken, planned)
     }
 }
 

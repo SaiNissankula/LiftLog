@@ -22,6 +22,6 @@ The weight unit is set in Settings (⌘,). Weights are stored as plain numbers i
 
 Open `Mac/LiftLogMac.xcodeproj` in Xcode 27 and run the **LiftLogMac** scheme. LiftLogKit comes from the repo root, so there's nothing to fetch.
 
-In a Debug build, `-sample` fills an empty store with a routine and one past workout (only with iCloud off, so samples never sync to the phone). `-syncReport` prints iCloud sync events and store counts for a minute, and `-syncProbe add|remove` writes or deletes a "Mac sync test" routine to check Mac → phone. `-snapshot name.png` saves the window as a PNG in the app's sandboxed temp folder, then quits.
+In a Debug build, `-sample` opens a throwaway in-memory store with two routines, a program and one past workout (only with iCloud off, so samples never sync to the phone), and `-showProgram` opens the program builder. `-syncReport` prints iCloud sync events and store counts for a minute, and `-syncProbe add|remove` writes or deletes a "Mac sync test" routine to check Mac → phone. `-snapshot name.png` saves the window as a PNG in the app's sandboxed temp folder, then quits.
 
 The repo's one CI run builds this app on every pull request, alongside the iPhone and watch tests and the LiftLogKit tests.
