@@ -28,6 +28,20 @@ That's how I want to work as an FDE:
 - **Turn what you see into decisions.** I made every product call and kept a written list of what I cut and why.
 - **Close the loop in hours, not sprints.** Much of v1 came straight from notes taken between sets (see [Built from the gym floor](#built-from-the-gym-floor)).
 
+### How I spot friction: frequency × time lost
+
+Using the app myself, I watch where it hurts and roughly time what the pain costs. Something small that happens on every set beats something big that happens once a month, so I rank fixes by **how often it happens × how much time it costs each time**. That's the FDE perspective I bring: spotting high-frequency friction points that nobody files a ticket for, because each one only costs a second.
+
+Examples from my own sessions:
+
+- **Tap lag:** about 0.3 s on roughly 60 taps a session, plus re-taps when I wasn't sure a tap had registered. Fixed first.
+- **Tiny buttons:** missed taps with sweaty hands on about 1 set in 5.
+- **A plate loader on dumbbells:** about 10 s of confusion on every dumbbell exercise.
+- **No left/right sets:** about 30 s of workarounds on every split-squat set.
+- **0-weight sets:** rare, but they quietly break PRs and volume ([#28](https://github.com/SaiNissankula/LiftLog/issues/28)).
+
+The loop is still running. The side timer that doesn't always end ([#27](https://github.com/SaiNissankula/LiftLog/issues/27)) and the slightly cropped screens ([#29](https://github.com/SaiNissankula/LiftLog/issues/29)) came from my workouts this week. The full list, with rough numbers, lives in the [friction log](https://github.com/SaiNissankula/LiftLog/issues/30).
+
 I built it with Claude Code as a tool, the way any engineer uses their stack. The observations, pain points, decisions and scope cuts are mine. Going from "this is annoying mid-set" to a working fix that fast is the forward deployed loop I want to run for customers.
 
 ## Built from the gym floor
