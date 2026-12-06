@@ -43,7 +43,9 @@ cp "$work/mac.provisionprofile" "$profile_path"
 key="$work/AuthKey_${ASC_KEY_ID:?}.p8"
 printf '%s\n' "${ASC_PRIVATE_KEY:?}" > "$key"
 unset ASC_PRIVATE_KEY
-auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "${ASC_ISSUER_ID:?}")
+installer_identity=$(security find-identity -v "$keychain" |
+  awk '/3rd Party Mac Developer Installer:/ && !found { print $2; found=1 }')
+[[ -n "$installer_identity" ]] || { echo 'No trusted Mac Installer Distribution identity in the CI keychain'; exit 1; }
 version=$(python3 -I scripts/ci/release_version.py mac)
 echo "Archiving LiftLog Routine Planner $version"
 xcodebuild archive -project Mac/LiftLogMac.xcodeproj -scheme LiftLogMac -configuration Release \
@@ -52,5 +54,13 @@ xcodebuild archive -project Mac/LiftLogMac.xcodeproj -scheme LiftLogMac -configu
   CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY='Apple Distribution' \
   PROVISIONING_PROFILE_SPECIFIER='LiftLog CI Mac App Store' \
   CURRENT_PROJECT_VERSION="$((300000000000 + GITHUB_RUN_ID))"
-xcodebuild -exportArchive -archivePath "$work/planner.xcarchive" -exportPath "$work/export" \
-  -exportOptionsPlist scripts/ci/MacTestFlightExport.plist "${auth[@]}"
+app="$work/planner.xcarchive/Products/Applications/LiftLogMac.app"
+codesign --verify --deep --strict "$app"
+
+# The archive already has App Store app signing. Sign its installer separately
+# so Xcode does not need to resolve an automatic installer certificate selector.
+package="$work/LiftLogMac.pkg"
+productbuild --keychain "$keychain" --sign "$installer_identity" \
+  --component "$app" /Applications "$package"
+xcrun altool --upload-package "$package" --wait --api-key "$ASC_KEY_ID" \
+  --api-issuer "${ASC_ISSUER_ID:?}" --p8-file-path "$key"
