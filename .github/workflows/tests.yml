@@ -188,14 +188,14 @@ jobs:
       - name: Count tests
         id: count
         if: always()
-        run: python3 -I scripts/ci/test_counts.py build/kit.xml
+        run: python3 -I scripts/ci/test_counts.py build/kit*.xml
 
       - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: kit-results-${{ github.run_number }}
           path: |
-            build/kit.xml
+            build/kit*.xml
           retention-days: 30
 
   test:
