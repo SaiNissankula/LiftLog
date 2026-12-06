@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: tests-${{ github.ref }}
+  group: tests-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -16,6 +16,8 @@ jobs:
     name: Build and unit tests
     runs-on: xcode-27
     timeout-minutes: 30
+    outputs:
+      test_count: ${{ steps.count.outputs.label }}
     steps:
       - uses: actions/checkout@v5
 
@@ -44,7 +46,9 @@ jobs:
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
 
       - name: LiftLogKit package tests, including the store safety tests (macOS)
-        run: swift test 2>&1 | grep -E "^(✔|✘)|error:|Test run" ; exit ${PIPESTATUS[0]}
+        run: |
+          mkdir -p build
+          swift test --xunit-output build/kit.xml
 
       - name: Build the Mac app
         run: |
@@ -83,6 +87,11 @@ jobs:
         if: always() && hashFiles('build/Tests.xcresult/Info.plist') != ''
         run: python3 -I scripts/ci/xcresult_report.py build/Tests.xcresult build/junit.xml "$GITHUB_STEP_SUMMARY"
 
+      - name: Count app and package tests
+        id: count
+        if: always()
+        run: python3 -I scripts/ci/test_counts.py
+
       - name: Keep the results
         if: always()
         uses: actions/upload-artifact@v5
@@ -91,7 +100,38 @@ jobs:
           path: |
             build/Tests.xcresult
             build/junit.xml
+            build/kit*.xml
             build/xcodebuild.log
             build/mac-build.log
           if-no-files-found: warn
           retention-days: 30
+
+  test-count:
+    needs: test
+    if: always()
+    name: ${{ needs.test.outputs.test_count || 'Test counts unavailable' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Reflect the build and test result
+        run: test "${{ needs.test.result }}" = success
+
+  testflight:
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    name: Upload to TestFlight
+    runs-on: xcode-27
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Archive and upload with release Xcode
+        env:
+          APPLE_STORE_PROFILES: ${{ secrets.APPLE_STORE_PROFILES }}
+          APPLE_DISTRIBUTION_P12: ${{ secrets.APPLE_DISTRIBUTION_P12 }}
+          APPLE_DISTRIBUTION_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_PASSWORD }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: bash scripts/ci/upload-testflight.sh
