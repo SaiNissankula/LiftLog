@@ -10,7 +10,36 @@ done
 [[ "$(xcodebuild -version)" == *"Build version 27B52" ]] || { echo 'Release Xcode 27.2 (27B52) required'; exit 1; }
 
 work=$(mktemp -d "$RUNNER_TEMP/liftlog-mac.XXXXXX")
-trap 'rm -rf "$work"' EXIT
+keychain="$work/signing.keychain-db"
+profile_path=
+cleanup() {
+  security delete-keychain "$keychain" >/dev/null 2>&1 || true
+  if [[ -n "$profile_path" ]]; then rm -f "$profile_path"; fi
+  rm -rf "$work"
+}
+trap cleanup EXIT
+
+keychain_password=$(openssl rand -hex 32)
+security create-keychain -p "$keychain_password" "$keychain"
+security unlock-keychain -p "$keychain_password" "$keychain"
+security set-keychain-settings -lut 3600 "$keychain"
+printf '%s' "${APPLE_DISTRIBUTION_P12:?}" | base64 -D > "$work/distribution.p12"
+printf '%s' "${MAC_INSTALLER_P12:?}" | base64 -D > "$work/installer.p12"
+security import "$work/distribution.p12" -k "$keychain" -P "${APPLE_DISTRIBUTION_PASSWORD:?}" -T /usr/bin/codesign
+security import "$work/installer.p12" -k "$keychain" -P "${MAC_INSTALLER_PASSWORD:?}" -T /usr/bin/productbuild -T /usr/bin/productsign
+unset APPLE_DISTRIBUTION_P12 APPLE_DISTRIBUTION_PASSWORD MAC_INSTALLER_P12 MAC_INSTALLER_PASSWORD
+security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" >/dev/null
+security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.keychain-db"
+
+printf '%s' "${MAC_STORE_PROFILE:?}" | base64 -D > "$work/mac.provisionprofile"
+unset MAC_STORE_PROFILE
+security cms -D -i "$work/mac.provisionprofile" > "$work/profile.plist"
+profile_uuid=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$work/profile.plist")
+profiles_dir="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+mkdir -p "$profiles_dir"
+profile_path="$profiles_dir/$profile_uuid.provisionprofile"
+cp "$work/mac.provisionprofile" "$profile_path"
+
 key="$work/AuthKey_${ASC_KEY_ID:?}.p8"
 printf '%s\n' "${ASC_PRIVATE_KEY:?}" > "$key"
 unset ASC_PRIVATE_KEY
@@ -20,6 +49,8 @@ echo "Archiving LiftLog Routine Planner $version"
 xcodebuild archive -project Mac/LiftLogMac.xcodeproj -scheme LiftLogMac -configuration Release \
   -destination 'generic/platform=macOS' -archivePath "$work/planner.xcarchive" \
   MARKETING_VERSION="$version" SWIFT_COMPILATION_MODE=singlefile \
-  CURRENT_PROJECT_VERSION="$((300000000000 + GITHUB_RUN_ID))" "${auth[@]}"
+  CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY='Apple Distribution' \
+  PROVISIONING_PROFILE_SPECIFIER='LiftLog CI Mac App Store' \
+  CURRENT_PROJECT_VERSION="$((300000000000 + GITHUB_RUN_ID))"
 xcodebuild -exportArchive -archivePath "$work/planner.xcarchive" -exportPath "$work/export" \
   -exportOptionsPlist scripts/ci/MacTestFlightExport.plist "${auth[@]}"

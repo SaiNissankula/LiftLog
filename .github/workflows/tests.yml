@@ -6,6 +6,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      retry_mac_upload:
+        description: Build and upload the native Mac planner from main
+        type: boolean
+        default: false
 
 concurrency:
   group: tests-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
@@ -30,12 +35,18 @@ jobs:
       - name: Compare with the base
         id: diff
         env:
+          RETRY_MAC_UPLOAD: ${{ inputs.retry_mac_upload }}
+          REF: ${{ github.ref }}
           EVENT: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.sha }}
         run: |
+          if [[ "$EVENT" == workflow_dispatch && "$REF" == refs/heads/main && "$RETRY_MAC_UPLOAD" == true ]]; then
+            printf '%s\n' 'mac=true' 'kit=true' 'mac_release=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           case "$EVENT" in
             pull_request) range="$PR_BASE...$PR_HEAD" ;;
             push) range="$BEFORE..$AFTER" ;;
@@ -270,7 +281,8 @@ jobs:
   mac-testflight:
     needs: [changes, mac, kit]
     if: >-
-      !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      !cancelled() && github.ref == 'refs/heads/main'
+      && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.retry_mac_upload))
       && needs.changes.result == 'success' && needs.changes.outputs.mac_release == 'true'
       && needs.mac.result == 'success' && (needs.kit.result == 'success' || needs.kit.result == 'skipped')
     concurrency:
@@ -287,6 +299,11 @@ jobs:
           fetch-depth: 0
       - name: Archive and upload the native planner
         env:
+          APPLE_DISTRIBUTION_P12: ${{ secrets.APPLE_DISTRIBUTION_P12 }}
+          APPLE_DISTRIBUTION_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_PASSWORD }}
+          MAC_INSTALLER_P12: ${{ secrets.MAC_INSTALLER_P12 }}
+          MAC_INSTALLER_PASSWORD: ${{ secrets.MAC_INSTALLER_PASSWORD }}
+          MAC_STORE_PROFILE: ${{ secrets.MAC_STORE_PROFILE }}
           ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
