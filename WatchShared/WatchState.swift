@@ -46,6 +46,8 @@ nonisolated enum WatchCommand: Codable, Sendable {
     case adjustRest(Int)
     case adjustReps(Int)
     case adjustWeight(Int)
+    /// The Action button: start the next routine, skip rest, or tick the next set. The phone decides.
+    case press
 
     func encoded() -> [String: Any] {
         guard let data = try? JSONEncoder().encode(self) else { return [:] }

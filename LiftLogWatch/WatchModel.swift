@@ -52,12 +52,30 @@ final class WatchModel: NSObject, WCSessionDelegate {
             state.restEndsAt = nil
             restTask?.cancel()
             WKInterfaceDevice.current().play(.click)
+        case .press:
+            break
         case .adjustRest(let secs):
             if let end = state.restEndsAt {
                 state.restEndsAt = max(Date().addingTimeInterval(1), end.addingTimeInterval(TimeInterval(secs)))
                 scheduleRestHaptics()
             }
             WKInterfaceDevice.current().play(.click)
+        }
+    }
+
+    /// The Action button. Starting is instant on the watch (heart rate begins); the phone starts
+    /// the routine. Mid-workout a press skips rest if it's running, otherwise ticks the next set.
+    func actionButtonPress() {
+        if !state.active {
+            startHealthWorkout()
+            send(.press)
+            WKInterfaceDevice.current().play(.start)
+        } else if state.isResting {
+            send(.skipRest)
+        } else if state.hasSet {
+            send(.tick)
+        } else {
+            WKInterfaceDevice.current().play(.failure)
         }
     }
 

@@ -74,7 +74,11 @@ final class WorkoutSession {
     init(context: ModelContext) {
         self.context = context
         resumeIfNeeded()
+        Self.shared = self
     }
+
+    /// The app's one session, for App Intents (Action button, Shortcuts) that run in the app.
+    private(set) weak static var shared: WorkoutSession?
 
     var isActive: Bool { workout != nil }
     var isResting: Bool { restEndsAt.map { $0 > Date() } ?? false }
