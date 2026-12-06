@@ -137,6 +137,8 @@ extension WorkoutSession {
         switch cmd {
         case .tick:
             if let s = tickTarget { tick(s) }
+        case .press:
+            actionButtonPress()
         case .skipRest:
             skipRest()
         case .adjustRest(let secs):
