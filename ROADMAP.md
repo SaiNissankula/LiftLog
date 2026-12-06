@@ -16,6 +16,7 @@ Sizes: S, M, L and XL. They're estimates, not commitments.
 
 ## Shipped
 
+- iMessage program sharing, with a .liftlog file fallback ([#60](https://github.com/SaiNissankula/LiftLog/issues/60))
 - Programs v1: repeating 1–14 slot cycles with rest days, next up, volume balance and adherence ([#43](https://github.com/SaiNissankula/LiftLog/issues/43))
 - iCloud sync between the iPhone and the Mac, with the schema deployed to Production ([#9](https://github.com/SaiNissankula/LiftLog/issues/9), [#23](https://github.com/SaiNissankula/LiftLog/issues/23))
 - A store that's safe to share: unit-free weights, no duplicate library, history that doesn't change when an exercise is edited, safe watch commands, no silent save failures ([#65](https://github.com/SaiNissankula/LiftLog/issues/65)–[#68](https://github.com/SaiNissankula/LiftLog/issues/68), [#72](https://github.com/SaiNissankula/LiftLog/issues/72))
@@ -34,7 +35,8 @@ Get a trustworthy TestFlight build in my hands, and stop losing data.
 - [Ask for notification permission at the first rest, with a reason](https://github.com/SaiNissankula/LiftLog/issues/83) (S)
 - [One "next up" everywhere](https://github.com/SaiNissankula/LiftLog/issues/80) (S)
 - [Routine screen: steppers overlap](https://github.com/SaiNissankula/LiftLog/issues/49) (S, bug)
-- [Share programs through iMessage](https://github.com/SaiNissankula/LiftLog/issues/60) (M, in progress)
+- [Changing rest mid-workout shouldn't silently rewrite the exercise default](https://github.com/SaiNissankula/LiftLog/issues/87) (S, bug)
+- [First-run card on an empty Start: import, units, sample routine](https://github.com/SaiNissankula/LiftLog/issues/88) (S)
 
 ## Next
 
@@ -51,9 +53,11 @@ Get a trustworthy TestFlight build in my hands, and stop losing data.
 - [Weighted and assisted bodyweight exercises](https://github.com/SaiNissankula/LiftLog/issues/37) (M)
 - [Move the workout engine into LiftLogKit](https://github.com/SaiNissankula/LiftLog/issues/69) (L, before the standalone watch)
 - [Program progress: stop replaying history on every read](https://github.com/SaiNissankula/LiftLog/issues/70) (S)
+- [CI: cut build and test time](https://github.com/SaiNissankula/LiftLog/issues/91) (M)
 
 ## Later
 
+- [Suggest the next weight: simple progression and deload hints](https://github.com/SaiNissankula/LiftLog/issues/86) (M)
 - [Standalone watch workouts: leave the phone in the locker](https://github.com/SaiNissankula/LiftLog/issues/26) (XL)
 - [Log more to Apple Health](https://github.com/SaiNissankula/LiftLog/issues/61) (M)
 - [Beta: count reps with the watch's motion sensors](https://github.com/SaiNissankula/LiftLog/issues/62) (L)
@@ -68,6 +72,7 @@ Get a trustworthy TestFlight build in my hands, and stop losing data.
 - [Apple TV dashboard](https://github.com/SaiNissankula/LiftLog/issues/12) (XL)
 - [Control Spotify from the music card](https://github.com/SaiNissankula/LiftLog/issues/16) (L, blocked)
 - [Check Strong's distance unit against a real export](https://github.com/SaiNissankula/LiftLog/issues/8) (S)
+- [Check import timezones: Strong/Hevy CSV dates must not shift by a day](https://github.com/SaiNissankula/LiftLog/issues/89) (S)
 
 ## Open decisions
 
