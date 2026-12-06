@@ -119,7 +119,7 @@ struct ContentView: View {
         while taken.contains(name) { name = "New Routine \(n)"; n += 1 }
         let r = Routine(name: name)
         context.insert(r)
-        try? context.save()
+        context.saveOrReport()
         selection = .routine(r)
     }
 
@@ -130,26 +130,26 @@ struct ContentView: View {
         while taken.contains(name) { name = "New Program \(n)"; n += 1 }
         let p = Program.make(named: name, in: context)
         if !programs.contains(where: \.isActive) { p.activate(in: context) }
-        try? context.save()
+        context.saveOrReport()
         selection = .program(p)
     }
 
     private func delete(_ program: Program) {
         if selection == .program(program) { selection = nil }
         context.delete(program)
-        try? context.save()
+        context.saveOrReport()
     }
 
     private func duplicate(_ routine: Routine) {
         let copy = routine.duplicate(in: context)
-        try? context.save()
+        context.saveOrReport()
         selection = .routine(copy)
     }
 
     private func delete(_ routine: Routine) {
         if selection == .routine(routine) { selection = nil }
         context.delete(routine)
-        try? context.save()
+        context.saveOrReport()
     }
 }
 

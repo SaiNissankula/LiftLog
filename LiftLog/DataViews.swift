@@ -205,7 +205,7 @@ extension Workout {
             item.routine = r
             context.insert(item)
         }
-        try? context.save()
+        context.saveOrReport()
         return r
     }
 }

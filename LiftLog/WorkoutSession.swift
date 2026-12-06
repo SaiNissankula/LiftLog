@@ -125,7 +125,7 @@ final class WorkoutSession {
 
     private func begin(_ w: Workout) {
         if w.modelContext == nil { context.insert(w) }
-        try? context.save()
+        context.saveOrReport()
         workout = w
         current = w.ordered.first
         pane = current.map { .preSet($0) } ?? .idle
@@ -171,7 +171,7 @@ final class WorkoutSession {
         for we in w.ordered where we.modelContext != nil { we.snapshotExercise() }
         w.endedAt = Date()
         w.programVersion?.program?.workoutSaved(w)
-        try? context.save()
+        context.saveOrReport("this workout")
         PhoneSync.shared.saveToHealthIfNoWatch(start: w.startedAt, end: w.endedAt ?? Date())
         reset()
     }
@@ -179,7 +179,7 @@ final class WorkoutSession {
     func discard() {
         Feedback.destructive()
         if let w = workout { context.delete(w) }
-        try? context.save()
+        context.saveOrReport()
         reset()
     }
 
@@ -228,7 +228,7 @@ final class WorkoutSession {
             order += 1
             if firstAdded == nil { firstAdded = we }
         }
-        try? context.save()
+        context.saveOrReport()
         reveal = firstAdded?.persistentModelID
         if current == nil || current?.isDone == true, let f = firstAdded {
             current = f
@@ -282,7 +282,7 @@ final class WorkoutSession {
             idx += 1
             if first == nil { first = s }
         }
-        try? context.save()
+        context.saveOrReport()
         return first!
     }
 
@@ -299,7 +299,7 @@ final class WorkoutSession {
             s.workoutExercise = we
             context.insert(s)
         }
-        try? context.save()
+        context.saveOrReport()
     }
 
     // MARK: - Auto-fill
@@ -330,7 +330,7 @@ final class WorkoutSession {
         // A left/right pair is one set: deleting either side deletes both.
         if let other = set.workoutExercise?.partner(of: set) { context.delete(other) }
         context.delete(set)
-        try? context.save()
+        context.saveOrReport()
     }
 
     func remove(_ we: WorkoutExercise) {
@@ -338,7 +338,7 @@ final class WorkoutSession {
         if current === we { current = nil }
         if case .preSet(let p) = pane, p === we { pane = .idle }
         context.delete(we)
-        try? context.save()
+        context.saveOrReport()
         if current == nil, let next = workout?.ordered.first(where: { !$0.isDone && $0 !== we }) {
             current = next
             if !isResting { pane = .preSet(next) }
@@ -352,7 +352,7 @@ final class WorkoutSession {
         guard list.indices.contains(j) else { return }
         let other = list[j]
         (we.order, other.order) = (other.order, we.order)
-        try? context.save()
+        context.saveOrReport()
     }
 
     /// Links this exercise with the next one into a superset (or unlinks it).
@@ -367,7 +367,7 @@ final class WorkoutSession {
             we.supersetGroup = g
             list[i + 1].supersetGroup = g
         }
-        try? context.save()
+        context.saveOrReport()
     }
 
     // MARK: - The one event: ticking a set
@@ -393,7 +393,7 @@ final class WorkoutSession {
             await Task.yield()
             guard set.isCompleted else { return }
             checkPR(set, in: we)
-            try? context.save()
+            context.saveOrReport()
         }
 
         // Either side can be logged first. Stay on this exercise until its partner is done.
@@ -455,7 +455,7 @@ final class WorkoutSession {
         Task { @MainActor in
             await Task.yield()
             for r in set.records ?? [] { context.delete(r) }
-            try? context.save()
+            context.saveOrReport()
         }
     }
 

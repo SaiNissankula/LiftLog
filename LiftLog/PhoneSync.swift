@@ -164,12 +164,12 @@ extension WorkoutSession {
             if let s = tickTarget {
                 // Carries step 5 yd / 5 m at a time.
                 s.amount = max(0, s.amount + Double(d) * (s.isDistance ? Units.distanceStep : 1))
-                try? context.save()
+                context.saveOrReport()
             }
         case .adjustWeight(let d):
             if let s = tickTarget {
                 s.weight = max(0, s.weight + Double(d) * Units.current.smallestJump)
-                try? context.save()
+                context.saveOrReport()
             }
         }
     }

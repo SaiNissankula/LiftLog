@@ -126,7 +126,7 @@ public enum StoreMaintenance {
         mergeDuplicateBuiltIns(context)
         backfillSnapshots(context)
         UnitSync.reconcile(context)
-        try? context.save()
+        context.saveOrReport()
     }
 
     /// Rows that existed before `uid` was added all got the same default value when the store
@@ -177,7 +177,7 @@ public enum StoreMaintenance {
             Records.rebuild(keep, context: context)
             merged = true
         }
-        if merged { try? context.save() }
+        if merged { context.saveOrReport() }
     }
 
     /// Logged exercises from before #72 get their snapshot from the exercise as it is now.

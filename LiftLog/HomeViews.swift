@@ -218,7 +218,7 @@ struct RoutinesView: View {
                                 .swipeActions {
                                     Button("Delete", role: .destructive) {
                                         context.delete(p)
-                                        try? context.save()
+                                        context.saveOrReport()
                                     }
                                 }
                             ForEach(matches(p.name) ? p.routines : nested) { r in
@@ -230,7 +230,7 @@ struct RoutinesView: View {
                         Button {
                             let p = Program.make(named: "New program", in: context)
                             if programs.allSatisfy({ !$0.isActive }) { p.activate(in: context) }
-                            try? context.save()
+                            context.saveOrReport()
                             selection = .program(p)
                         } label: { Label("New program", systemImage: "plus") }
                     }
@@ -242,7 +242,7 @@ struct RoutinesView: View {
                             .swipeActions {
                                 Button("Delete", role: .destructive) {
                                     context.delete(r)
-                                    try? context.save()
+                                    context.saveOrReport()
                                 }
                             }
                     }
@@ -255,7 +255,7 @@ struct RoutinesView: View {
                 Button {
                     let r = Routine(name: "New routine")
                     context.insert(r)
-                    try? context.save()
+                    context.saveOrReport()
                     selection = .routine(r)
                 } label: { Label("New routine", systemImage: "plus") }
             }
@@ -304,12 +304,12 @@ struct RoutineEditor: View {
                 }
                 .onMove { from, to in
                     routine.move(fromOffsets: from, toOffset: to)
-                    try? context.save()
+                    context.saveOrReport()
                 }
                 .onDelete { idx in
                     let list = routine.orderedItems
                     for i in idx { routine.remove(list[i], in: context) }
-                    try? context.save()
+                    context.saveOrReport()
                 }
                 Button { showPicker = true } label: { Label("Add exercises", systemImage: "plus") }
             }
@@ -319,7 +319,7 @@ struct RoutineEditor: View {
         .navigationDestination(isPresented: $showPicker) {
             ExercisePicker(onClose: { showPicker = false }) { picked in
                 for ex in picked { routine.insert(ex, in: context) }
-                try? context.save()
+                context.saveOrReport()
             }
             .toolbar(.hidden, for: .navigationBar)
         }
@@ -365,7 +365,7 @@ struct RoutineItemRow: View {
 
     private func toggleSuperset() {
         routine.toggleSuperset(item)
-        try? context.save()
+        context.saveOrReport()
     }
 }
 
@@ -385,7 +385,7 @@ struct HistoryView: View {
                 }
                 .onDelete { idx in
                     for i in idx { context.delete(workouts[i]) }
-                    try? context.save()
+                    context.saveOrReport()
                 }
             }
             .overlay {
@@ -489,7 +489,7 @@ struct SettingsView: View {
                 NavigationLink("Exercises") { ExerciseLibrary() }
                 NavigationLink("Import and export") { DataTransferView() }
                 Section {
-                    LabeledContent("iCloud sync", value: CloudSync.enabled ? "On" : "Off in this build")
+                    LabeledContent("iCloud sync", value: CloudSync.enabled ? SyncMonitor.shared.summary : "Off in this build")
                 } footer: {
                     Text(CloudSync.enabled
                          ? "Workouts sync to your other devices through your private iCloud. Nobody else can see them."
@@ -508,7 +508,7 @@ struct SettingsView: View {
                     // Converts what's logged and tells your other devices (#65).
                     Picker("Units", selection: Binding(get: { unit }, set: { new in
                         UnitSync.choose(new, in: context)
-                        try? context.save()
+                        context.saveOrReport()
                     })) {
                         ForEach(WeightUnit.allCases) { Text($0.rawValue).tag($0) }
                     }
@@ -642,7 +642,7 @@ struct ExerciseEditor: View {
                         if exercise.name.trimmingCharacters(in: .whitespaces).isEmpty {
                             context.delete(exercise)
                         }
-                        try? context.save()
+                        context.saveOrReport()
                         dismiss()
                     }
                 }
@@ -924,7 +924,7 @@ struct ExercisePicker: View {
         if ["single", "one arm", "one-arm", "one leg", "one-leg", "bulgarian", "split squat", "lunge", "pistol"]
             .contains(where: n.contains) { ex.unilateral = true }
         context.insert(ex)
-        try? context.save()
+        context.saveOrReport()
         search = ""
         searchFocused = false
         toggle(ex)
