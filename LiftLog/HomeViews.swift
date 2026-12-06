@@ -497,11 +497,6 @@ struct ExerciseLibrary: View {
     }
 }
 
-enum Muscles {
-    static let all = ["Chest", "Back", "Shoulders", "Biceps", "Triceps", "Forearms", "Quads",
-                      "Hamstrings", "Glutes", "Calves", "Abs", "Other"]
-}
-
 struct ExerciseEditor: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -843,7 +838,7 @@ struct ExercisePicker: View {
     }
 
     private func create(_ name: String, _ eq: Equipment) {
-        let ex = Exercise(name: name, equipment: eq, primary: [muscle ?? "Other"], isCustom: true)
+        let ex = Exercise(name: name, equipment: eq, primary: [muscle ?? Muscles.guess(name)], isCustom: true)
         ex.barWeight = eq == .barbell ? Units.current.defaultBar : 0
         let n = name.lowercased()
         if ["carry", "walk", "yoke"].contains(where: n.contains) { ex.tracking = .distance }

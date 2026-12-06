@@ -151,16 +151,20 @@ private struct NewExerciseSheet: View {
     @State private var unilateral = false
     @State private var singleBell = false
 
-    private let muscleChoices = ["Chest", "Back", "Shoulders", "Biceps", "Triceps", "Forearms", "Quads",
-                                 "Hamstrings", "Glutes", "Calves", "Core", "Full Body"]
+    private let muscleChoices = Muscles.all
+    /// Until the muscle is picked by hand, it follows the name ("Seesaw Press" → Shoulders).
+    @State private var musclePicked = false
 
     var body: some View {
         Form {
             TextField("Name", text: $name)
+                .onChange(of: name) {
+                    if !musclePicked, case let g = Muscles.guess(name), g != "Other" { muscle = g }
+                }
             Picker("Equipment", selection: $equipment) {
                 ForEach(Equipment.allCases) { Text($0.label).tag($0) }
             }
-            Picker("Main muscle", selection: $muscle) {
+            Picker("Main muscle", selection: Binding(get: { muscle }, set: { muscle = $0; musclePicked = true })) {
                 ForEach(muscleChoices, id: \.self) { Text($0) }
             }
             Picker("Logs", selection: $tracking) {

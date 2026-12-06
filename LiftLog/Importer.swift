@@ -330,24 +330,7 @@ nonisolated enum CSVImport {
         return (base, eq)
     }
 
-    static func guessMuscle(_ name: String) -> String {
-        let n = name.lowercased()
-        let table: [(String, [String])] = [
-            ("Calves", ["calf"]),
-            ("Forearms", ["carry", "farmer", "wrist"]),
-            ("Abs", ["crunch", "plank", "ab ", "abs", "leg raise", "sit up", "sit-up"]),
-            ("Glutes", ["hip thrust", "glute"]),
-            ("Hamstrings", ["deadlift", "rdl", "leg curl", "hamstring", "good morning"]),
-            ("Quads", ["squat", "leg press", "lunge", "leg extension", "step up"]),
-            ("Triceps", ["tricep", "pushdown", "skull", "dip"]),
-            ("Biceps", ["curl"]),
-            ("Back", ["row", "pull", "lat ", "pulldown", "chin", "shrug"]),
-            ("Shoulders", ["shoulder", "lateral", "overhead", "military", "face pull", "arnold", "raise"]),
-            ("Chest", ["bench", "chest", "fly", "push up", "push-up", "pec"]),
-        ]
-        for (m, keys) in table where keys.contains(where: n.contains) { return m }
-        return "Other"
-    }
+    static func guessMuscle(_ name: String) -> String { Muscles.guess(name) }
 }
 
 // MARK: - Writing to the store
