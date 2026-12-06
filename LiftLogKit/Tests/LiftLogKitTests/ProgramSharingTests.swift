@@ -221,6 +221,50 @@ struct ProgramSharingTests {
         #expect(payload.matchesExistingProgram(in: recipient) == true)
     }
 
+    @Test func matchesByStableIDBeforeNameAndCreatesUnknownExercisesAsCopies() throws {
+        // Sender: a custom exercise that this recipient already has (same uid, renamed here),
+        // and one the recipient has never seen.
+        let sender = try makeContext()
+        let sled = Exercise(name: "Sled Push", equipment: .other, primary: ["Quads"], isCustom: true)
+        let carry = Exercise(name: "Suitcase Carry", equipment: .dumbbell, primary: ["Core"], isCustom: true)
+        sender.insert(sled)
+        sender.insert(carry)
+        let day = Routine(name: "Conditioning")
+        sender.insert(day)
+        day.insert(sled, in: sender)
+        day.insert(carry, in: sender)
+        let source = Program.make(named: "Engine", in: sender)
+        source.add(day, in: sender)
+        let payload = try SharedProgram.decode(token: try SharedProgram(program: source).encodedToken())
+        #expect(payload.exercises.map(\.uid) == [sled.uid, carry.uid], "uids survive the token round trip")
+
+        let recipient = try makeContext()
+        let mine = Exercise(name: "Prowler", equipment: .other, primary: ["Quads"], isCustom: true)
+        mine.uid = sled.uid
+        mine.cues = "Low hips"
+        recipient.insert(mine)
+        try recipient.save()
+
+        #expect(payload.newExerciseNames(in: recipient) == ["Suitcase Carry"])
+        let first = try payload.importInto(recipient)
+        #expect(first.newExercises == ["Suitcase Carry"])
+        let items = try #require(first.program.cycle.first?.routine?.orderedItems)
+        #expect(items.first?.exercise === mine, "matched by uid despite the rename")
+        #expect(mine.name == "Prowler" && mine.cues == "Low hips", "a match is never overwritten")
+        #expect(items.last?.exercise?.isCustom == true)
+        #expect(first.program.isActive == false)
+
+        // A second import is a separate copy and reuses the exercise it created the first time.
+        let second = try payload.importInto(recipient, asCopy: true)
+        #expect(second.newExercises.isEmpty)
+        #expect(second.program !== first.program)
+        #expect(second.program.name == "Engine copy")
+        let programs = try recipient.fetch(FetchDescriptor<Program>())
+        #expect(programs.count == 2)
+        let exercises = try recipient.fetch(FetchDescriptor<Exercise>())
+        #expect(exercises.count == 2)
+    }
+
     @Test func appGroupSnapshotBridgeSyncsActiveFirstAndConsumesPendingImports() throws {
         let ctx = try makeContext()
         let p1 = buildSampleProgram(in: ctx) // active

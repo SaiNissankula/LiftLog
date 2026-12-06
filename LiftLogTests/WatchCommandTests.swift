@@ -17,7 +17,8 @@ struct WatchCommandTests {
         ctx.insert(item)
         let s = WorkoutSession(context: ctx)
         s.start(routine: r)
-        for set in s.workout?.ordered.first?.orderedSets ?? [] { set.weight = 135 }
+        let first = try #require(s.tickTarget)
+        s.setWeight(45, on: first)
         return s
     }
 

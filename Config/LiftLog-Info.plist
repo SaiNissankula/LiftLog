@@ -49,7 +49,7 @@
 					<string>liftlog</string>
 				</array>
 				<key>public.mime-type</key>
-				<string>application/json</string>
+				<string>application/vnd.liftlog.program+json</string>
 			</dict>
 		</dict>
 	</array>

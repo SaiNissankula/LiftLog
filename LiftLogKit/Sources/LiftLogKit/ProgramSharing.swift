@@ -120,6 +120,9 @@ public nonisolated struct SharedProgram: Codable, Equatable, Sendable {
         /// Present for built-in exercises (e.g. "bench-press"), so an import still matches when
         /// the recipient renamed a built-in in their library.
         public var seedKey: String?
+        /// The sender's `Exercise.uid`. Matches first, so a program shared between your own
+        /// devices (or re-imported) attaches to the same exercise even after a rename.
+        public var uid: String?
 
         public init(name: String,
                     equipment: Equipment,
@@ -131,7 +134,8 @@ public nonisolated struct SharedProgram: Codable, Equatable, Sendable {
                     plateLoaded: Bool = false,
                     sideRest: Int = 20,
                     defaultRest: Int = 120,
-                    seedKey: String? = nil) {
+                    seedKey: String? = nil,
+                    uid: String? = nil) {
             self.name = name
             self.equipment = equipment
             self.primary = primary
@@ -143,11 +147,13 @@ public nonisolated struct SharedProgram: Codable, Equatable, Sendable {
             self.sideRest = sideRest
             self.defaultRest = defaultRest
             self.seedKey = seedKey
+            self.uid = uid
         }
 
         private enum CodingKeys: String, CodingKey {
             case name, equipment, primary, secondary
             case tracking, unilateral, singleBell, plateLoaded, sideRest, defaultRest, seedKey
+            case uid = "id"
         }
 
         public init(from decoder: Decoder) throws {
@@ -163,6 +169,7 @@ public nonisolated struct SharedProgram: Codable, Equatable, Sendable {
             sideRest = (try? c.decode(Int.self, forKey: .sideRest)) ?? 20
             defaultRest = (try? c.decode(Int.self, forKey: .defaultRest)) ?? 120
             seedKey = try? c.decodeIfPresent(String.self, forKey: .seedKey)
+            uid = try? c.decodeIfPresent(String.self, forKey: .uid)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -178,6 +185,7 @@ public nonisolated struct SharedProgram: Codable, Equatable, Sendable {
             if unilateral && sideRest != 20 { try c.encode(sideRest, forKey: .sideRest) }
             if defaultRest != 120 { try c.encode(defaultRest, forKey: .defaultRest) }
             if let seedKey, !seedKey.isEmpty { try c.encode(seedKey, forKey: .seedKey) }
+            if let uid, !uid.isEmpty { try c.encode(uid, forKey: .uid) }
         }
     }
 
@@ -462,7 +470,8 @@ public extension SharedProgram {
                 plateLoaded: ex.plateLoaded,
                 sideRest: ex.sideRestSeconds,
                 defaultRest: ex.defaultRestSeconds,
-                seedKey: ex.isCustom ? nil : (ex.seedKey ?? SeedData.key(ex.name))
+                seedKey: ex.isCustom ? nil : (ex.seedKey ?? SeedData.key(ex.name)),
+                uid: ex.uid.isEmpty ? nil : ex.uid
             )
             let idx = exerciseSpecs.count
             exerciseSpecs.append(spec)
@@ -505,7 +514,7 @@ public extension SharedProgram {
         )
     }
 
-    /// Exercises in the payload that aren't in the user's library yet (matched by `seedKey`, else name + equipment).
+    /// Exercises in the payload that aren't in the user's library yet (matched by `uid`, then `seedKey`, else name + equipment).
     func newExerciseNames(in context: ModelContext) -> [String] {
         SeedData.assignSeedKeys(context)
         let existing = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []
@@ -514,7 +523,7 @@ public extension SharedProgram {
         for spec in exercises {
             let trimmed = spec.name.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { continue }
-            let dedupKey = spec.seedKey.map { "seed:\($0)" } ?? "\(trimmed.lowercased())|\(spec.equipment.rawValue)"
+            let dedupKey = spec.uid.map { "id:\($0)" } ?? spec.seedKey.map { "seed:\($0)" } ?? "\(trimmed.lowercased())|\(spec.equipment.rawValue)"
             guard seen.insert(dedupKey).inserted else { continue }
             if Self.matchExercise(spec, in: existing) == nil {
                 missing.append(trimmed)
@@ -534,14 +543,18 @@ public extension SharedProgram {
         }
     }
 
-    /// Matches a shared exercise against `library`: built-in `seedKey` first (so renamed built-ins
-    /// still match), then case-insensitive name + equipment. Deterministic sort picks the same
+    /// Matches a shared exercise against `library`: the sender's stable `uid` first, then built-in
+    /// `seedKey` (so renamed built-ins still match), then case-insensitive name + equipment. Deterministic sort picks the same
     /// canonical `keep` row as `StoreMaintenance.mergeDuplicateBuiltIns` during an iCloud sync merge.
     private static func matchExercise(_ spec: ExerciseSpec, in library: [Exercise]) -> Exercise? {
         func canonicalOrder(_ a: Exercise, _ b: Exercise) -> Bool {
             if a.isCustom != b.isCustom { return !a.isCustom && b.isCustom }
             if a.createdAt != b.createdAt { return a.createdAt < b.createdAt }
             return a.uid < b.uid
+        }
+        if let uid = spec.uid, !uid.isEmpty,
+           let byID = library.filter({ $0.uid == uid }).min(by: canonicalOrder) {
+            return byID
         }
         if let sk = spec.seedKey, !sk.isEmpty,
            let bySeed = library.filter({ $0.seedKey == sk }).min(by: canonicalOrder) {
@@ -556,7 +569,7 @@ public extension SharedProgram {
     }
 
     /// Copies the program into `context` as an inactive `Program` with fresh `Routine` copies.
-    /// Matches existing exercises by `seedKey` or name + equipment, and creates unknown ones as custom exercises.
+    /// Matches existing exercises by `uid`, `seedKey`, or name + equipment, and creates unknown ones as custom exercises.
     @discardableResult
     func importInto(_ context: ModelContext, asCopy: Bool = false) throws -> ProgramImportResult {
         let valid = try validated()
