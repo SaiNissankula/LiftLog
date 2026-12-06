@@ -14,45 +14,62 @@ Influences: Teresa Torres, *Continuous Discovery Habits*. Ryan Singer, *Shape Up
 
 Sizes: S, M, L and XL. They're estimates, not commitments.
 
+## Shipped
+
+- Programs v1: repeating 1–14 slot cycles with rest days, next up, volume balance and adherence ([#43](https://github.com/SaiNissankula/LiftLog/issues/43))
+- iCloud sync between the iPhone and the Mac, with the schema deployed to Production ([#9](https://github.com/SaiNissankula/LiftLog/issues/9), [#23](https://github.com/SaiNissankula/LiftLog/issues/23))
+- A store that's safe to share: unit-free weights, no duplicate library, history that doesn't change when an exercise is edited, safe watch commands, no silent save failures ([#65](https://github.com/SaiNissankula/LiftLog/issues/65)–[#68](https://github.com/SaiNissankula/LiftLog/issues/68), [#72](https://github.com/SaiNissankula/LiftLog/issues/72))
+- TestFlight upload on every green build of main ([#3](https://github.com/SaiNissankula/LiftLog/issues/3))
+- Apple Watch complications and Action button, the Mac routine builder in the same repo
+
 ## Now
 
-- **[Programs: repeating cycles of routines (1–14 days)](https://github.com/SaiNissankula/LiftLog/issues/43)** (L). Neither Strong nor Hevy schedules a plan. This is the differentiator.
-- [Finishing both sides of a set doesn't always end the switch-sides timer](https://github.com/SaiNissankula/LiftLog/issues/27) (S, bug)
-- [Block ticking a set with 0 weight](https://github.com/SaiNissankula/LiftLog/issues/28) (S)
-- [Exercise notes during a workout, with pinned notes](https://github.com/SaiNissankula/LiftLog/issues/32) (S)
-- [Rest timer presets under a minute, plus a custom time](https://github.com/SaiNissankula/LiftLog/issues/33) (S)
-- [Apple Watch complications](https://github.com/SaiNissankula/LiftLog/issues/22) (S, finishing)
-- [Activate the developer account and switch to paid signing](https://github.com/SaiNissankula/LiftLog/issues/2), then [turn on iCloud sync](https://github.com/SaiNissankula/LiftLog/issues/9) (M)
+Get a trustworthy TestFlight build in my hands, and stop losing data.
+
+- [Check the iPhone features on the real Duo](https://github.com/SaiNissankula/LiftLog/issues/4) (S, device check)
+- [Check the watch features during a real workout](https://github.com/SaiNissankula/LiftLog/issues/25) (S, device check)
+- [Finish the iCloud sync check between the Mac and the iPhone](https://github.com/SaiNissankula/LiftLog/issues/24) (S, device check)
+- [Watch shows a tick as pending until the phone confirms it](https://github.com/SaiNissankula/LiftLog/issues/82) (S)
+- [Undo for deletes instead of no-confirm swipes](https://github.com/SaiNissankula/LiftLog/issues/84) (M)
+- [Ask for notification permission at the first rest, with a reason](https://github.com/SaiNissankula/LiftLog/issues/83) (S)
+- [One "next up" everywhere](https://github.com/SaiNissankula/LiftLog/issues/80) (S)
+- [Routine screen: steppers overlap](https://github.com/SaiNissankula/LiftLog/issues/49) (S, bug)
+- [Share programs through iMessage](https://github.com/SaiNissankula/LiftLog/issues/60) (M, in progress)
 
 ## Next
 
+- [Exercise notes during a workout, with pinned notes](https://github.com/SaiNissankula/LiftLog/issues/32) (S)
+- [Rest timer presets under a minute, plus a custom time](https://github.com/SaiNissankula/LiftLog/issues/33) (S)
 - [Drag to reorder exercises during a workout](https://github.com/SaiNissankula/LiftLog/issues/34) (S)
+- [Make progress reachable from exercises and PRs](https://github.com/SaiNissankula/LiftLog/issues/81) (M)
 - [Start again from a past workout, and duplicate a routine](https://github.com/SaiNissankula/LiftLog/issues/36) (S)
-- [Timed exercises: planks, holds and duration with weight](https://github.com/SaiNissankula/LiftLog/issues/35) (M)
+- [Sync now, and sync status outside Settings](https://github.com/SaiNissankula/LiftLog/issues/53) (S)
+- [Fill the delete gaps on the Mac and iPhone](https://github.com/SaiNissankula/LiftLog/issues/64) (S)
+- [VoiceOver and Dynamic Type, before the public App Store](https://github.com/SaiNissankula/LiftLog/issues/71) (M)
+- [Injury mode: avoid an exercise until a date](https://github.com/SaiNissankula/LiftLog/issues/57) (M, needs design)
+- [Timed exercises, including timed carries](https://github.com/SaiNissankula/LiftLog/issues/35) (M)
 - [Weighted and assisted bodyweight exercises](https://github.com/SaiNissankula/LiftLog/issues/37) (M)
-- [Polish cropped and misaligned UI](https://github.com/SaiNissankula/LiftLog/issues/29) (M, waiting on screenshots)
-- [TestFlight with auto-upload on merge](https://github.com/SaiNissankula/LiftLog/issues/3) (M)
-- [Deploy the CloudKit schema](https://github.com/SaiNissankula/LiftLog/issues/23) and [test sync between the Mac and the iPhone](https://github.com/SaiNissankula/LiftLog/issues/24) (S)
-- [Check the watch features during a real workout](https://github.com/SaiNissankula/LiftLog/issues/25) (S)
-- [Plate calculator outside a workout](https://github.com/SaiNissankula/LiftLog/issues/38) (S)
-- [Workout calendar](https://github.com/SaiNissankula/LiftLog/issues/39) (S)
-- [UI tests for the main screens](https://github.com/SaiNissankula/LiftLog/issues/17) (M)
+- [Move the workout engine into LiftLogKit](https://github.com/SaiNissankula/LiftLog/issues/69) (L, before the standalone watch)
+- [Program progress: stop replaying history on every read](https://github.com/SaiNissankula/LiftLog/issues/70) (S)
 
 ## Later
 
+- [Standalone watch workouts: leave the phone in the locker](https://github.com/SaiNissankula/LiftLog/issues/26) (XL)
+- [Log more to Apple Health](https://github.com/SaiNissankula/LiftLog/issues/61) (M)
+- [Beta: count reps with the watch's motion sensors](https://github.com/SaiNissankula/LiftLog/issues/62) (L)
+- [Workout calendar](https://github.com/SaiNissankula/LiftLog/issues/39) (S)
 - [Routine folders](https://github.com/SaiNissankula/LiftLog/issues/40) (M)
 - [Body measurements, synced with Apple Health](https://github.com/SaiNissankula/LiftLog/issues/41) (M)
 - [Share a workout as an image](https://github.com/SaiNissankula/LiftLog/issues/42) (M)
-- [Standalone watch workouts: leave the phone in the locker](https://github.com/SaiNissankula/LiftLog/issues/26) (XL)
-- [Show a watch-started workout on the phone right away](https://github.com/SaiNissankula/LiftLog/issues/46) (M, low priority, after the standalone watch)
+- [Routines tab: show the list when none is selected](https://github.com/SaiNissankula/LiftLog/issues/50) (S)
+- [Search routines](https://github.com/SaiNissankula/LiftLog/issues/51) (S)
+- [UI tests for the main screens](https://github.com/SaiNissankula/LiftLog/issues/17) (M)
 - [iPad layout](https://github.com/SaiNissankula/LiftLog/issues/10) (L)
 - [Apple TV dashboard](https://github.com/SaiNissankula/LiftLog/issues/12) (XL)
 - [Control Spotify from the music card](https://github.com/SaiNissankula/LiftLog/issues/16) (L, blocked)
-- [Optional time per carry](https://github.com/SaiNissankula/LiftLog/issues/7) (S, may fold into timed exercises)
 - [Check Strong's distance unit against a real export](https://github.com/SaiNissankula/LiftLog/issues/8) (S)
 
 ## Open decisions
 
-- [Pick the App Store name](https://github.com/SaiNissankula/LiftLog/issues/14)
-- [Choose a license](https://github.com/SaiNissankula/LiftLog/issues/15)
+- [Choose a license](https://github.com/SaiNissankula/LiftLog/issues/15). The repo is public with no license, so nobody may reuse the code yet.
 - [Revenue hypotheses](https://github.com/SaiNissankula/LiftLog/issues/13)
