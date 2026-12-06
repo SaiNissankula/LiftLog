@@ -13,7 +13,7 @@ LiftLog was never meant to be a business first. The goal was to practice the who
 1. **Finish it as an Apple-platform showcase.** App Clip for shared routines, Apple Watch, Live Activities, iMessage sharing, iCloud sync and the two-pane iPhone Duo layout. No new features after that.
 2. **Launch free.** No ads, no tracking, no account. A free app can't be profitable, so success is measured in retention and word of mouth, not revenue.
 3. **One month of paid ads, as a learning exercise.** A small, capped Apple Ads budget to learn acquisition first-hand, not a bet that ads can carry the app.
-4. **Kill review at launch + 30 days.** Kill it if fewer than 20% of installs log a workout in week 2, or if there's less than 1 organic install for every 5 paid. Otherwise keep it up and look at the coach tier ([#98](https://github.com/SaiNissankula/LiftLog/issues/98)).
+4. **Kill review at launch + 30 days.** Kill it if App Store Connect Day-7 retention is below 20% (Day-14 as a secondary check), or if there's less than 1 organic install for every 5 paid (from the App Store Connect source type: App Store Search and Browse versus App Store Ads and campaign links). LiftLog has no analytics by design, so App Store Connect is the only source: it counts only users who opted in to share analytics, and retention there means opened the app, not logged a workout. Otherwise keep it up and look at the coach tier ([#98](https://github.com/SaiNissankula/LiftLog/issues/98)).
 
 The market is the other reason. Hevy's free tier, Strong, Boostcamp and others already give lifters free logging without intrusive ads. LiftLog's differences (two panes on a foldable, Watch and Mac apps, no account thanks to iCloud, sharing over iMessage) are real but niche.
 
