@@ -109,5 +109,11 @@ struct RootView: View {
             ProgramSnapshotStore.sync(from: context)
             inbox.checkAppGroup(workoutActive: session.isActive)
         }
+        .onReceive(NotificationCenter.default.publisher(for: .NSPersistentStoreRemoteChange)) { _ in
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(2.5))
+                ProgramSnapshotStore.sync(from: context)
+            }
+        }
     }
 }

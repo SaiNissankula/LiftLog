@@ -160,6 +160,65 @@ struct ProgramSharingTests {
         #expect(throws: SharedProgram.ShareError.unreadable) {
             _ = try SharedProgram.decode(token: "not-valid-zlib")
         }
+
+        // Oversized token (>16 KB) is rejected before decompression.
+        let hugeToken = String(repeating: "A", count: 20_000)
+        #expect(throws: SharedProgram.ShareError.unreadable) {
+            _ = try SharedProgram.decode(token: hugeToken)
+        }
+
+        // Oversized file (>512 KB) is rejected before JSON parsing.
+        let hugeData = Data(repeating: 0x20, count: 600_000)
+        #expect(throws: SharedProgram.ShareError.unreadable) {
+            _ = try SharedProgram.decode(fileData: hugeData)
+        }
+    }
+
+    @Test func matchesRenamedBuiltInExercisesAndSurvivesMidMergeSync() throws {
+        let sender = try makeContext()
+        let senderBench = Exercise(name: "Bench Press", equipment: .barbell, primary: ["Chest"], barWeight: 45)
+        senderBench.seedKey = "bench-press"
+        sender.insert(senderBench)
+        let push = Routine(name: "Push")
+        sender.insert(push)
+        push.insert(senderBench, in: sender).targetSets = 4
+        let source = Program.make(named: "Bench Spec", in: sender)
+        source.add(push, in: sender)
+        let payload = try SharedProgram.decode(from: try SharedProgram(program: source).messageURL())
+
+        // Recipient renamed their built-in Bench Press AND has a duplicate built-in from an
+        // in-flight iCloud sync merge before `StoreMaintenance.mergeDuplicateBuiltIns` ran.
+        let recipient = try makeContext()
+        let keepBench = Exercise(name: "Flat Barbell Bench", equipment: .barbell, primary: ["Chest"], barWeight: 20)
+        keepBench.seedKey = "bench-press"
+        keepBench.createdAt = Date(timeIntervalSince1970: 1_700_000_000)
+        keepBench.cues = "Leg drive"
+        keepBench.unitRaw = WeightUnit.kg.rawValue
+
+        let syncDupBench = Exercise(name: "Bench Press", equipment: .barbell, primary: ["Chest"], barWeight: 20)
+        syncDupBench.seedKey = "bench-press"
+        syncDupBench.createdAt = Date(timeIntervalSince1970: 1_750_000_000)
+        syncDupBench.unitRaw = WeightUnit.kg.rawValue
+
+        UnitSync.choose(.kg, in: recipient)
+        recipient.insert(keepBench)
+        recipient.insert(syncDupBench)
+        try recipient.save()
+
+        #expect(payload.newExerciseNames(in: recipient).isEmpty, "renamed built-in still matches via seedKey")
+
+        let imported = try payload.importInto(recipient)
+        #expect(imported.newExercises.isEmpty)
+        let linked = try #require(imported.program.cycle.first?.routine?.orderedItems.first?.exercise)
+        #expect(linked === keepBench, "attaches to the canonical oldest built-in even mid-merge")
+
+        // After iCloud sync finishes and StoreMaintenance merges duplicates, the imported routine stays intact.
+        StoreMaintenance.run(recipient)
+        let remainingExercises = try recipient.fetch(FetchDescriptor<Exercise>())
+        #expect(remainingExercises.count == 1)
+        #expect(remainingExercises.first?.name == "Flat Barbell Bench")
+        #expect(imported.program.cycle.first?.routine?.orderedItems.first?.exercise === keepBench)
+        #expect(payload.matchesExistingProgram(in: recipient) == true)
     }
 
     @Test func appGroupSnapshotBridgeSyncsActiveFirstAndConsumesPendingImports() throws {

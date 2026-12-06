@@ -1,3 +1,4 @@
+import Compression
 import Foundation
 import SwiftData
 import UniformTypeIdentifiers
@@ -116,6 +117,9 @@ public nonisolated struct SharedProgram: Codable, Equatable, Sendable {
         public var plateLoaded: Bool
         public var sideRest: Int
         public var defaultRest: Int
+        /// Present for built-in exercises (e.g. "bench-press"), so an import still matches when
+        /// the recipient renamed a built-in in their library.
+        public var seedKey: String?
 
         public init(name: String,
                     equipment: Equipment,
@@ -126,7 +130,8 @@ public nonisolated struct SharedProgram: Codable, Equatable, Sendable {
                     singleBell: Bool = false,
                     plateLoaded: Bool = false,
                     sideRest: Int = 20,
-                    defaultRest: Int = 120) {
+                    defaultRest: Int = 120,
+                    seedKey: String? = nil) {
             self.name = name
             self.equipment = equipment
             self.primary = primary
@@ -137,11 +142,12 @@ public nonisolated struct SharedProgram: Codable, Equatable, Sendable {
             self.plateLoaded = plateLoaded
             self.sideRest = sideRest
             self.defaultRest = defaultRest
+            self.seedKey = seedKey
         }
 
         private enum CodingKeys: String, CodingKey {
             case name, equipment, primary, secondary
-            case tracking, unilateral, singleBell, plateLoaded, sideRest, defaultRest
+            case tracking, unilateral, singleBell, plateLoaded, sideRest, defaultRest, seedKey
         }
 
         public init(from decoder: Decoder) throws {
@@ -156,6 +162,7 @@ public nonisolated struct SharedProgram: Codable, Equatable, Sendable {
             plateLoaded = (try? c.decode(Bool.self, forKey: .plateLoaded)) ?? false
             sideRest = (try? c.decode(Int.self, forKey: .sideRest)) ?? 20
             defaultRest = (try? c.decode(Int.self, forKey: .defaultRest)) ?? 120
+            seedKey = try? c.decodeIfPresent(String.self, forKey: .seedKey)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -170,6 +177,7 @@ public nonisolated struct SharedProgram: Codable, Equatable, Sendable {
             if plateLoaded { try c.encode(true, forKey: .plateLoaded) }
             if unilateral && sideRest != 20 { try c.encode(sideRest, forKey: .sideRest) }
             if defaultRest != 120 { try c.encode(defaultRest, forKey: .defaultRest) }
+            if let seedKey, !seedKey.isEmpty { try c.encode(seedKey, forKey: .seedKey) }
         }
     }
 
@@ -285,7 +293,12 @@ public nonisolated extension SharedProgram {
         return try encoder.encode(self)
     }
 
+    static let maxFileBytes = 524_288
+    static let maxTokenBytes = 16_384
+    static let maxDecompressedBytes = 262_144
+
     static func decode(fileData data: Data) throws -> SharedProgram {
+        guard !data.isEmpty, data.count <= maxFileBytes else { throw ShareError.unreadable }
         // Peek at `version` first so future versions fail with a clear message even if schema grows.
         struct VersionHeader: Decodable { let version: Int }
         if let header = try? JSONDecoder().decode(VersionHeader.self, from: data),
@@ -302,14 +315,14 @@ public nonisolated extension SharedProgram {
     func encodedToken() throws -> String {
         guard !slots.isEmpty, workoutCount > 0 else { throw ShareError.emptyProgram }
         let compact = try JSONEncoder().encode(self)
-        let compressed = try (compact as NSData).compressed(using: .zlib) as Data
+        guard let compressed = Self.compressZlib(compact) else { throw ShareError.unreadable }
         return Self.base64URLEncode(compressed)
     }
 
     static func decode(token: String) throws -> SharedProgram {
-        guard !token.isEmpty, token.utf8.count <= 65_536,
+        guard !token.isEmpty, token.utf8.count <= maxTokenBytes,
               let compressed = base64URLDecode(token),
-              let data = try? (compressed as NSData).decompressed(using: .zlib) as Data else {
+              let data = decompressZlib(compressed, maxOutputBytes: maxDecompressedBytes) else {
             throw ShareError.unreadable
         }
         return try decode(fileData: data)
@@ -338,7 +351,12 @@ public nonisolated extension SharedProgram {
         if url.isFileURL {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            guard let data = try? Data(contentsOf: url) else { throw ShareError.unreadable }
+            if let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize,
+               size > maxFileBytes {
+                throw ShareError.unreadable
+            }
+            guard let data = try? Data(contentsOf: url, options: .mappedIfSafe),
+                  data.count <= maxFileBytes else { throw ShareError.unreadable }
             return try decode(fileData: data)
         }
         if let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
@@ -378,6 +396,40 @@ public nonisolated extension SharedProgram {
         }
         return Data(base64Encoded: b64)
     }
+
+    private static func compressZlib(_ input: Data) -> Data? {
+        guard !input.isEmpty else { return nil }
+        let capacity = max(input.count + 512, 1024)
+        var out = Data(count: capacity)
+        let written = out.withUnsafeMutableBytes { dst in
+            input.withUnsafeBytes { src in
+                guard let dstBase = dst.bindMemory(to: UInt8.self).baseAddress,
+                      let srcBase = src.bindMemory(to: UInt8.self).baseAddress else { return 0 }
+                return compression_encode_buffer(dstBase, capacity, srcBase, input.count, nil, COMPRESSION_ZLIB)
+            }
+        }
+        guard written > 0 else { return nil }
+        out.count = written
+        return out
+    }
+
+    /// Bounded raw-deflate decompression so a crafted zip-bomb token never allocates past `maxOutputBytes`.
+    private static func decompressZlib(_ compressed: Data, maxOutputBytes: Int) -> Data? {
+        guard !compressed.isEmpty else { return nil }
+        // Allocate 1 extra byte so filling the buffer means the payload exceeded `maxOutputBytes`.
+        let probeCapacity = maxOutputBytes + 1
+        var out = Data(count: probeCapacity)
+        let decoded = out.withUnsafeMutableBytes { dst in
+            compressed.withUnsafeBytes { src in
+                guard let dstBase = dst.bindMemory(to: UInt8.self).baseAddress,
+                      let srcBase = src.bindMemory(to: UInt8.self).baseAddress else { return 0 }
+                return compression_decode_buffer(dstBase, probeCapacity, srcBase, compressed.count, nil, COMPRESSION_ZLIB)
+            }
+        }
+        guard decoded > 0, decoded <= maxOutputBytes else { return nil }
+        out.count = decoded
+        return out
+    }
 }
 
 // MARK: - SwiftData export, duplicate check, and import
@@ -409,7 +461,8 @@ public extension SharedProgram {
                 singleBell: ex.singleBell,
                 plateLoaded: ex.plateLoaded,
                 sideRest: ex.sideRestSeconds,
-                defaultRest: ex.defaultRestSeconds
+                defaultRest: ex.defaultRestSeconds,
+                seedKey: ex.isCustom ? nil : (ex.seedKey ?? SeedData.key(ex.name))
             )
             let idx = exerciseSpecs.count
             exerciseSpecs.append(spec)
@@ -452,27 +505,27 @@ public extension SharedProgram {
         )
     }
 
-    /// Exercises in the payload that aren't in the user's library yet (matched by name + equipment).
+    /// Exercises in the payload that aren't in the user's library yet (matched by `seedKey`, else name + equipment).
     func newExerciseNames(in context: ModelContext) -> [String] {
+        SeedData.assignSeedKeys(context)
         let existing = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []
         var seen: Set<String> = []
         var missing: [String] = []
         for spec in exercises {
             let trimmed = spec.name.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !trimmed.isEmpty else { continue }
-            let key = "\(trimmed.lowercased())|\(spec.equipment.rawValue)"
-            guard seen.insert(key).inserted else { continue }
-            let found = existing.contains {
-                $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == trimmed.lowercased()
-                    && $0.equipment == spec.equipment
+            let dedupKey = spec.seedKey.map { "seed:\($0)" } ?? "\(trimmed.lowercased())|\(spec.equipment.rawValue)"
+            guard seen.insert(dedupKey).inserted else { continue }
+            if Self.matchExercise(spec, in: existing) == nil {
+                missing.append(trimmed)
             }
-            if !found { missing.append(trimmed) }
         }
         return missing
     }
 
     /// True when a program in `context` already has the same name and cycle structure.
     func matchesExistingProgram(in context: ModelContext) -> Bool {
+        SeedData.assignSeedKeys(context)
         let all = (try? context.fetch(FetchDescriptor<Program>())) ?? []
         let targetSignature = canonicalSignature
         return all.contains { existing in
@@ -481,21 +534,41 @@ public extension SharedProgram {
         }
     }
 
+    /// Matches a shared exercise against `library`: built-in `seedKey` first (so renamed built-ins
+    /// still match), then case-insensitive name + equipment. Deterministic sort picks the same
+    /// canonical `keep` row as `StoreMaintenance.mergeDuplicateBuiltIns` during an iCloud sync merge.
+    private static func matchExercise(_ spec: ExerciseSpec, in library: [Exercise]) -> Exercise? {
+        func canonicalOrder(_ a: Exercise, _ b: Exercise) -> Bool {
+            if a.isCustom != b.isCustom { return !a.isCustom && b.isCustom }
+            if a.createdAt != b.createdAt { return a.createdAt < b.createdAt }
+            return a.uid < b.uid
+        }
+        if let sk = spec.seedKey, !sk.isEmpty,
+           let bySeed = library.filter({ $0.seedKey == sk }).min(by: canonicalOrder) {
+            return bySeed
+        }
+        let nameKey = spec.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !nameKey.isEmpty else { return nil }
+        return library.filter {
+            $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == nameKey
+                && $0.equipment == spec.equipment
+        }.min(by: canonicalOrder)
+    }
+
     /// Copies the program into `context` as an inactive `Program` with fresh `Routine` copies.
-    /// Matches existing exercises by name + equipment and creates unknown ones as custom exercises.
+    /// Matches existing exercises by `seedKey` or name + equipment, and creates unknown ones as custom exercises.
     @discardableResult
     func importInto(_ context: ModelContext, asCopy: Bool = false) throws -> ProgramImportResult {
         let valid = try validated()
+        SeedData.assignSeedKeys(context)
         var library = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []
+        let activeUnit = UnitSync.settings(in: context)?.unit ?? Units.current
         var newNames: [String] = []
 
         func resolveExercise(_ spec: ExerciseSpec) -> Exercise {
             let trimmed = spec.name.trimmingCharacters(in: .whitespacesAndNewlines)
             let name = trimmed.isEmpty ? "Exercise" : trimmed
-            if let match = library.first(where: {
-                $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == name.lowercased()
-                    && $0.equipment == spec.equipment
-            }) {
+            if let match = Self.matchExercise(spec, in: library) {
                 return match
             }
             let primary = spec.primary.map(Muscles.normalized).filter { !$0.isEmpty }
@@ -506,7 +579,7 @@ public extension SharedProgram {
                 equipment: spec.equipment,
                 primary: primary.isEmpty ? [Muscles.guess(name)] : primary,
                 secondary: secondary,
-                barWeight: spec.equipment == .barbell ? Units.current.defaultBar : 0,
+                barWeight: spec.equipment == .barbell ? activeUnit.defaultBar : 0,
                 rest: max(0, spec.defaultRest),
                 isCustom: true,
                 singleBell: spec.singleBell,
@@ -515,6 +588,7 @@ public extension SharedProgram {
                 unilateral: spec.unilateral
             )
             created.sideRestSeconds = max(0, spec.sideRest)
+            created.unitRaw = activeUnit.rawValue
             context.insert(created)
             library.append(created)
             newNames.append(name)
@@ -576,8 +650,8 @@ public extension SharedProgram {
             let itemsSig = r.items.compactMap { item -> String? in
                 guard exercises.indices.contains(item.exercise) else { return nil }
                 let ex = exercises[item.exercise]
-                let exName = ex.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-                return "\(exName):\(ex.equipment.rawValue):\(item.sets)x\(item.repLow)-\(item.repHigh)"
+                let exKey = ex.seedKey ?? ex.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                return "\(exKey):\(ex.equipment.rawValue):\(item.sets)x\(item.repLow)-\(item.repHigh)"
             }.joined(separator: ",")
             return "W(\(rTitle))[\(itemsSig)]"
         }.joined(separator: "|")
@@ -613,8 +687,14 @@ public nonisolated enum ProgramSnapshotStore {
     private static let pendingKey = "pendingSharedProgram.v1"
 
     private static func fileURL(_ filename: String, directory: URL? = nil) -> URL? {
-        let base = directory ?? FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
-        return base?.appendingPathComponent(filename)
+        if let directory { return directory.appendingPathComponent(filename) }
+        #if targetEnvironment(simulator)
+        // Unsigned CI simulator runs (`CODE_SIGNING_ALLOWED=NO`) fall back to `UserDefaults(suiteName:)`.
+        return nil
+        #else
+        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?
+            .appendingPathComponent(filename)
+        #endif
     }
 
     private static var defaults: UserDefaults {
