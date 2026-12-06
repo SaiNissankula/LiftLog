@@ -159,7 +159,7 @@ struct SessionTests {
         let set = try #require(session.workout?.ordered.first?.orderedSets.first)
         set.weight = 210; set.reps = 5
         session.tick(set)
-        await TestStore.settle()
+        await TestStore.waitUntil { (set.records ?? []).count >= 2 }
         let kinds = Set((set.records ?? []).map(\.kind))
         #expect(kinds == [.e1RM, .weight])
         #expect(session.prBanner != nil)
@@ -173,7 +173,7 @@ struct SessionTests {
         let set = try #require(session.workout?.ordered.first?.orderedSets.first)
         set.weight = 70; set.distance = 40
         session.tick(set)
-        await TestStore.settle()
+        await TestStore.waitUntil { (set.records ?? []).count >= 2 }
         let kinds = Set((set.records ?? []).map(\.kind))
         #expect(kinds == [.weight, .distance])
         session.skipRest()
@@ -186,10 +186,10 @@ struct SessionTests {
         let set = try #require(session.workout?.ordered.first?.orderedSets.first)
         set.weight = 100; set.reps = 5
         session.tick(set)
-        await TestStore.settle()
+        await TestStore.waitUntil { !(set.records ?? []).isEmpty }
         #expect(!(set.records ?? []).isEmpty)
         session.untick(set)
-        await TestStore.settle()
+        await TestStore.waitUntil { (set.records ?? []).isEmpty }
         #expect((set.records ?? []).isEmpty)
         session.skipRest()
     }
