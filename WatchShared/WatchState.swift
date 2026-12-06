@@ -15,6 +15,7 @@ nonisolated struct WatchState: Codable, Equatable, Sendable {
     var repsUnit: String?
     var unit = "lb"
     var hasSet = false
+    var requiresWeight: Bool?
     var restStartedAt: Date?
     var restEndsAt: Date?
     /// "Switch sides" for the short rest between left and right.

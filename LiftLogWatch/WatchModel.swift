@@ -30,6 +30,10 @@ final class WatchModel: NSObject, WCSessionDelegate {
     // MARK: Commands
 
     func send(_ cmd: WatchCommand) {
+        if case .tick = cmd, state.requiresWeight == true, state.weight <= 0 {
+            WKInterfaceDevice.current().play(.failure)
+            return
+        }
         let s = WCSession.default
         guard s.activationState == .activated else { return }
         if s.isReachable {

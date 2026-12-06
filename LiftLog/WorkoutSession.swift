@@ -310,8 +310,27 @@ final class WorkoutSession {
         return sets[(i + 1)...].filter { !$0.isCompleted && $0.kind == set.kind }
     }
 
+    private(set) var rejectedWeightSet: PersistentIdentifier?
+    private(set) var weightErrorCount = 0
+
+    func requiresWeight(_ set: SetEntry) -> Bool {
+        guard !set.isDistance, let equipment = set.workoutExercise?.exercise?.equipment else { return false }
+        return [.barbell, .dumbbell, .machine].contains(equipment)
+    }
+
+    func rejectWeight(on set: SetEntry) {
+        rejectedWeightSet = set.persistentModelID
+        weightErrorCount += 1
+        Feedback.destructive()
+    }
+
     /// Typing a weight on an open set fills the open sets below it, like Strong and Hevy.
     func setWeight(_ value: Double, on set: SetEntry) {
+        if value <= 0, requiresWeight(set) {
+            // Keep the open row untickable without copying an unfinished edit to later sets.
+            if !set.isCompleted { set.weight = 0 }
+            return
+        }
         set.weight = value
         for s in setsBelow(set) { s.weight = value }
     }
@@ -377,6 +396,10 @@ final class WorkoutSession {
 
     func tick(_ set: SetEntry) {
         guard let we = set.workoutExercise, !set.isCompleted else { return }
+        guard !requiresWeight(set) || set.weight > 0 else {
+            rejectWeight(on: set)
+            return
+        }
         // Feel first: the click and haptic go out before any work, so they land with the finger.
         Feedback.setTicked()
         set.completedAt = Date()
