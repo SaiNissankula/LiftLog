@@ -33,8 +33,8 @@ security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password
 printf '%s' "${APPLE_STORE_PROFILES:?}" | base64 -D > "$work/profiles.zip"
 unset APPLE_STORE_PROFILES
 unzip -q "$work/profiles.zip" -d "$work/profiles"
-# A GitHub secret holds at most 48 KB, so later profiles (the Messages extension, #60)
-# travel in a second secret.
+# A GitHub secret holds at most 48 KB, so later profiles (the Messages extension, #60, and
+# the App Clip, #97) travel in a second secret.
 if [[ -n "${APPLE_STORE_PROFILES_2:-}" ]]; then
   printf '%s' "$APPLE_STORE_PROFILES_2" | base64 -D > "$work/profiles2.zip"
   unzip -q -o "$work/profiles2.zip" -d "$work/profiles"
@@ -63,6 +63,7 @@ profiles=(
   'CI_PROFILE_com_sainissankula_liftlog_watchkitapp=LiftLog CI Store com.sainissankula.liftlog.watchkitapp'
   'CI_PROFILE_com_sainissankula_liftlog_watchkitapp_complications=LiftLog CI Store com.sainissankula.liftlog.watchkitapp.complications'
   'CI_PROFILE_com_sainissankula_liftlog_MessagesExtension=LiftLog CI Store com.sainissankula.liftlog.Message'
+  'CI_PROFILE_com_sainissankula_liftlog_Clip=LiftLog CI Store com.sainissankula.liftlog.Clip'
 )
 archive="$RUNNER_TEMP/LiftLog.xcarchive"
 xcodebuild archive -project LiftLog.xcodeproj -scheme LiftLog -configuration Release \

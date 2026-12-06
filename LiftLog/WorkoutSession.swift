@@ -1,4 +1,6 @@
+#if !APPCLIP
 import ActivityKit
+#endif
 import Foundation
 import SwiftData
 import SwiftUI
@@ -30,6 +32,14 @@ enum PaneState: Equatable {
 enum PanePin: String, CaseIterable, Identifiable {
     case plates, lastSession, trend
     var id: String { rawValue }
+    /// The pins the pane offers. The App Clip keeps no history, so only the load view (#97).
+    static var available: [PanePin] {
+        #if APPCLIP
+        [.plates]
+        #else
+        allCases
+        #endif
+    }
     var title: String {
         switch self {
         case .plates: "Load"
@@ -70,11 +80,16 @@ final class WorkoutSession {
     var programChoice: Bool?
 
     @ObservationIgnored let context: ModelContext
+    #if !APPCLIP
     /// Drops repeated, late and mis-aimed watch commands (#67).
     @ObservationIgnored var watchGate = WatchCommandGate()
+    @ObservationIgnored private var activity: Activity<RestActivityAttributes>?
+    #endif
     @ObservationIgnored private var restTask: Task<Void, Never>?
     @ObservationIgnored private var bannerTask: Task<Void, Never>?
-    @ObservationIgnored private var activity: Activity<RestActivityAttributes>?
+    /// Called with the saved workout, just before the session resets. The App Clip hands it to
+    /// the full app from here (#97).
+    @ObservationIgnored var onSaved: ((Workout) -> Void)?
 
     init(context: ModelContext) {
         self.context = context
@@ -173,7 +188,10 @@ final class WorkoutSession {
         w.endedAt = Date()
         w.programVersion?.program?.workoutSaved(w)
         context.saveOrReport("this workout")
+        #if !APPCLIP
         PhoneSync.shared.saveToHealthIfNoWatch(start: w.startedAt, end: w.endedAt ?? Date())
+        #endif
+        onSaved?(w)
         reset()
     }
 
@@ -211,7 +229,9 @@ final class WorkoutSession {
             sideRest = UserDefaults.standard.bool(forKey: "sideRest")
             if let c = current { pane = .resting(c) }
             scheduleRestEnd()
+            #if !APPCLIP
             activity = Activity<RestActivityAttributes>.activities.first
+            #endif
         }
     }
 
@@ -442,7 +462,10 @@ final class WorkoutSession {
         Task { @MainActor in
             await Task.yield()
             guard set.isCompleted else { return }
+            #if !APPCLIP
+            // The App Clip has no history: every first set would be a "PR" (#97).
             checkPR(set, in: we)
+            #endif
             context.saveOrReport()
         }
 
@@ -679,11 +702,14 @@ final class WorkoutSession {
 
     // MARK: Notifications and Live Activity
 
+    /// The App Clip asks for ephemeral notifications in its Info.plist instead: no prompt (#97).
     private func requestNotificationPermission() {
+        #if !APPCLIP
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-shot") { return }
         #endif
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        #endif
     }
 
     private func scheduleNotification(for we: WorkoutExercise) {
@@ -701,6 +727,7 @@ final class WorkoutSession {
     }
 
     private func startOrUpdateActivity(for we: WorkoutExercise) {
+        #if !APPCLIP
         guard ActivityAuthorizationInfo().areActivitiesEnabled,
               let end = restEndsAt, let start = restStartedAt else { return }
         let (label, target) = nextLabels(for: we)
@@ -716,14 +743,18 @@ final class WorkoutSession {
                 attributes: RestActivityAttributes(workoutName: workout?.name ?? "Workout"),
                 content: content)
         }
+        #endif
     }
 
+    /// No Live Activity in the App Clip: it can't carry the widget extension that draws one.
     private func endActivity() {
+        #if !APPCLIP
         guard let id = activity?.id else { return }
         activity = nil
         Task.detached {
             await Activity<RestActivityAttributes>.activities.first { $0.id == id }?.end(nil, dismissalPolicy: .immediate)
         }
+        #endif
     }
 
     static func defaultName() -> String {

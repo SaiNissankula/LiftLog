@@ -238,10 +238,13 @@ public nonisolated enum ClipHandoffStore {
         return (try? JSONDecoder().decode([ClipHandoff].self, from: data)) ?? []
     }
 
-    /// Adds `handoff`, replacing an earlier one for the same routine (the clip re-saves as the
-    /// workout goes on).
+    /// Adds `handoff`. The clip saves the routine alone when a workout starts, then again with the
+    /// workout: that replaces the routine-only entry. Two workouts of one routine both stay.
     public static func save(_ handoff: ClipHandoff, directory: URL? = nil) {
-        var list = load(directory: directory).filter { $0.routineUID != handoff.routineUID }
+        var list = load(directory: directory)
+        let sameRoutine = { (h: ClipHandoff) in h.routineUID == handoff.routineUID }
+        if handoff.workout == nil, list.contains(where: sameRoutine) { return }
+        list.removeAll { sameRoutine($0) && ($0.workout == nil || $0.workout?.uid == handoff.workout?.uid) }
         list.append(handoff)
         write(list, directory: directory)
     }

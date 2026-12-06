@@ -92,18 +92,45 @@ struct ClipHandoffTests {
         let dir = try tempDir()
         defer { try? FileManager.default.removeItem(at: dir) }
         let shared = try sharedRoutine()
-        var first = ClipHandoff(routine: shared)
-        ClipHandoffStore.save(first, directory: dir)
+        // Workout started: the routine alone. Saving it again changes nothing.
+        let started = ClipHandoff(routine: shared)
+        ClipHandoffStore.save(started, directory: dir)
+        ClipHandoffStore.save(started, directory: dir)
+        #expect(ClipHandoffStore.load(directory: dir) == [started])
+        // Workout saved: replaces the routine-only entry.
+        var finished = started
+        finished.workout = try clipHandoff(shared).workout
+        ClipHandoffStore.save(finished, directory: dir)
+        #expect(ClipHandoffStore.load(directory: dir) == [finished])
+        // The same routine again, a second workout: both stay.
+        ClipHandoffStore.save(started, directory: dir)
+        var second = started
+        second.workout = try clipHandoff(shared).workout
+        second.workout?.uid = UUID().uuidString
+        ClipHandoffStore.save(second, directory: dir)
+        #expect(ClipHandoffStore.load(directory: dir) == [finished, second])
+        // Another routine is its own entry.
         ClipHandoffStore.save(ClipHandoff(routine: shared), directory: dir)
-        #expect(ClipHandoffStore.load(directory: dir).count == 2)
-        // Re-saving the same routine replaces it.
-        first.workout = try clipHandoff(shared).workout
-        ClipHandoffStore.save(first, directory: dir)
-        let list = ClipHandoffStore.load(directory: dir)
-        #expect(list.count == 2)
-        #expect(list.last == first)
+        #expect(ClipHandoffStore.load(directory: dir).count == 3)
         ClipHandoffStore.clear(directory: dir)
         #expect(ClipHandoffStore.load(directory: dir).isEmpty)
+    }
+
+    @Test func twoWorkoutsOfOneRoutineMakeOneRoutine() throws {
+        let dir = try tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let shared = try sharedRoutine()
+        var a = try clipHandoff(shared)
+        var b = try clipHandoff(shared)
+        b.routineUID = a.routineUID
+        a.workout?.uid = UUID().uuidString
+        ClipHandoffStore.save(a, directory: dir)
+        ClipHandoffStore.save(b, directory: dir)
+        let app = try makeContext()
+        let results = ClipHandoffStore.importAll(into: app, directory: dir)
+        #expect(results.count == 2)
+        #expect(try app.fetchCount(FetchDescriptor<Routine>()) == 1)
+        #expect(try app.fetchCount(FetchDescriptor<Workout>()) == 2)
     }
 
     @Test func importsRoutineAndWorkoutMatchingTheLibrary() throws {

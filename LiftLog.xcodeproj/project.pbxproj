@@ -11,6 +11,7 @@
 		A10000000000000000420001 /* LiftLogWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000460002 /* LiftLogWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		A10000000000000000420004 /* LiftLogMessages.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A1000000000000000046000A /* LiftLogMessages.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		A10000000000000000420002 /* LiftLogWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = A10000000000000000460004 /* LiftLogWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A10000000000000000420005 /* LiftLogClip.app in Embed App Clips */ = {isa = PBXBuildFile; fileRef = A1000000000000000046000E /* LiftLogClip.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -49,6 +50,13 @@
 			remoteGlobalIDString = A10000000000000000540006;
 			remoteInfo = LiftLogMessages;
 		};
+		A10000000000000000430006 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000500001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000540007;
+			remoteInfo = LiftLogClip;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -86,6 +94,17 @@
 			name = "Embed Watch Content";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000450004 /* Embed App Clips */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/AppClips";
+			dstSubfolderSpec = 16;
+			files = (
+				A10000000000000000420005 /* LiftLogClip.app in Embed App Clips */,
+			);
+			name = "Embed App Clips";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
@@ -102,7 +121,31 @@
 		A1000000000000000046000B /* LiftLog-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "LiftLog-Info.plist"; sourceTree = "<group>"; };
 		A1000000000000000046000C /* LiftLogMessages-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "LiftLogMessages-Info.plist"; sourceTree = "<group>"; };
 		A1000000000000000046000D /* LiftLogMessages.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = LiftLogMessages.entitlements; sourceTree = "<group>"; };
+		A1000000000000000046000E /* LiftLogClip.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LiftLogClip.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1000000000000000046000F /* LiftLogClip-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "LiftLogClip-Info.plist"; sourceTree = "<group>"; };
+		A10000000000000000460010 /* LiftLogClip.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = LiftLogClip.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		A10000000000000000550001 /* Exceptions for "LiftLog" folder in "LiftLogClip" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				ActionButton.swift,
+				ClipWelcome.swift,
+				DataViews.swift,
+				DemoData.swift,
+				HomeViews.swift,
+				Importer.swift,
+				LiftLogApp.swift,
+				MusicCard.swift,
+				PhoneSync.swift,
+				ProgramSharingViews.swift,
+				ProgramViews.swift,
+				StoreViews.swift,
+			);
+			target = A10000000000000000540007 /* LiftLogClip */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		A10000000000000000530009 /* LiftLogWatchWidgets */ = {
@@ -112,6 +155,9 @@
 		};
 		A10000000000000000530001 /* LiftLog */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				A10000000000000000550001 /* Exceptions for "LiftLog" folder in "LiftLogClip" target */,
+			);
 			path = LiftLog;
 			sourceTree = "<group>";
 		};
@@ -154,6 +200,11 @@
 		A1000000000000000053000A /* LiftLogMessages */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = LiftLogMessages;
+			sourceTree = "<group>";
+		};
+		A1000000000000000053000B /* LiftLogClip */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = LiftLogClip;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -201,6 +252,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000480007 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -212,6 +270,7 @@
 				A10000000000000000530008 /* MessagesShared */,
 				A10000000000000000530003 /* LiftLogWidgets */,
 				A1000000000000000053000A /* LiftLogMessages */,
+				A1000000000000000053000B /* LiftLogClip */,
 				A10000000000000000530004 /* WatchShared */,
 				A10000000000000000530005 /* LiftLogWatch */,
 				A10000000000000000470003 /* Config */,
@@ -227,6 +286,7 @@
 				A10000000000000000460001 /* LiftLog.app */,
 				A10000000000000000460002 /* LiftLogWidgets.appex */,
 				A1000000000000000046000A /* LiftLogMessages.appex */,
+				A1000000000000000046000E /* LiftLogClip.app */,
 				A10000000000000000460004 /* LiftLogWatch.app */,
 				A10000000000000000460009 /* LiftLogWatchWidgets.appex */,
 				A10000000000000000460008 /* LiftLogTests.xctest */,
@@ -244,6 +304,8 @@
 				A1000000000000000046000B /* LiftLog-Info.plist */,
 				A1000000000000000046000C /* LiftLogMessages-Info.plist */,
 				A1000000000000000046000D /* LiftLogMessages.entitlements */,
+				A1000000000000000046000F /* LiftLogClip-Info.plist */,
+				A10000000000000000460010 /* LiftLogClip.entitlements */,
 			);
 			path = Config;
 			sourceTree = "<group>";
@@ -281,6 +343,7 @@
 				A10000000000000000520002 /* Resources */,
 				A10000000000000000450001 /* Embed Foundation Extensions */,
 				A10000000000000000450002 /* Embed Watch Content */,
+				A10000000000000000450004 /* Embed App Clips */,
 			);
 			buildRules = (
 			);
@@ -288,6 +351,7 @@
 				A10000000000000000440001 /* PBXTargetDependency */,
 				A10000000000000000440002 /* PBXTargetDependency */,
 				A10000000000000000440005 /* PBXTargetDependency */,
+				A10000000000000000440006 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				A10000000000000000530001 /* LiftLog */,
@@ -388,6 +452,28 @@
 			productReference = A1000000000000000046000A /* LiftLogMessages.appex */;
 			productType = "com.apple.product-type.app-extension.messages";
 		};
+		A10000000000000000540007 /* LiftLogClip */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A100000000000000004C0008 /* Build configuration list for PBXNativeTarget "LiftLogClip" */;
+			buildPhases = (
+				A1000000000000000052000D /* Sources */,
+				A10000000000000000480007 /* Frameworks */,
+				A1000000000000000052000E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000530001 /* LiftLog */,
+				A10000000000000000530007 /* LiftLogKit */,
+				A1000000000000000053000B /* LiftLogClip */,
+			);
+			name = LiftLogClip;
+			productName = LiftLogClip;
+			productReference = A1000000000000000046000E /* LiftLogClip.app */;
+			productType = "com.apple.product-type.application.on-demand-install-capable";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -417,6 +503,9 @@
 					A10000000000000000540006 = {
 						CreatedOnToolsVersion = 27.2;
 					};
+					A10000000000000000540007 = {
+						CreatedOnToolsVersion = 27.2;
+					};
 				};
 			};
 			buildConfigurationList = A100000000000000004C0001 /* Build configuration list for PBXProject "LiftLog" */;
@@ -436,6 +525,7 @@
 				A10000000000000000540001 /* LiftLog */,
 				A10000000000000000540002 /* LiftLogWidgets */,
 				A10000000000000000540006 /* LiftLogMessages */,
+				A10000000000000000540007 /* LiftLogClip */,
 				A10000000000000000540003 /* LiftLogWatch */,
 				A10000000000000000540005 /* LiftLogWatchWidgets */,
 				A10000000000000000540004 /* LiftLogTests */,
@@ -480,6 +570,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A1000000000000000052000C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A1000000000000000052000E /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -531,6 +628,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1000000000000000052000D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -558,6 +662,11 @@
 			isa = PBXTargetDependency;
 			target = A10000000000000000540006 /* LiftLogMessages */;
 			targetProxy = A10000000000000000430005 /* PBXContainerItemProxy */;
+		};
+		A10000000000000000440006 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000540007 /* LiftLogClip */;
+			targetProxy = A10000000000000000430006 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -640,6 +749,7 @@
 					"$(inherited)",
 				);
 				IPHONEOS_DEPLOYMENT_TARGET = 27.1;
+				LIFTLOG_LINK_DOMAIN = sainissankula.github.io;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				ONLY_ACTIVE_ARCH = YES;
@@ -663,6 +773,7 @@
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
 				IPHONEOS_DEPLOYMENT_TARGET = 27.1;
+				LIFTLOG_LINK_DOMAIN = sainissankula.github.io;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = iphoneos;
@@ -970,6 +1081,74 @@
 			};
 			name = Release;
 		};
+		A1000000000000000058000F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/LiftLogClip.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = YW7H95RZ79;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/LiftLogClip-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = LiftLog;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sainissankula.liftlog.Clip;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) APPCLIP";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		A10000000000000000580010 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Config/LiftLogClip.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = YW7H95RZ79;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/LiftLogClip-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = LiftLog;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.healthcare-fitness";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sainissankula.liftlog.Clip;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = APPCLIP;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1032,6 +1211,15 @@
 			buildConfigurations = (
 				A1000000000000000058000D /* Debug */,
 				A1000000000000000058000E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A100000000000000004C0008 /* Build configuration list for PBXNativeTarget "LiftLogClip" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1000000000000000058000F /* Debug */,
+				A10000000000000000580010 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

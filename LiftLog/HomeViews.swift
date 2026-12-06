@@ -63,6 +63,7 @@ struct StartList: View {
 
     var body: some View {
         List {
+            ClipWelcomeCard()
             ProgramCard()
             Section {
                 Button {
@@ -242,6 +243,7 @@ struct RoutinesView: View {
                                 }
                             ForEach(matches(p.name) ? p.routines : nested) { r in
                                 NavigationLink(value: RoutinesPick.routine(r)) { routineRow(r).padding(.leading, 18) }
+                                    .contextMenu { RoutineShareLink(routine: r) }
                             }
                         }
                     }
@@ -259,6 +261,7 @@ struct RoutinesView: View {
                 Section(programs.isEmpty ? "Routines" : "Not in a program") {
                     ForEach(loose) { r in
                         NavigationLink(value: RoutinesPick.routine(r)) { routineRow(r) }
+                            .contextMenu { RoutineShareLink(routine: r) }
                             .swipeActions {
                                 Button("Delete", role: .destructive) {
                                     context.delete(r)
@@ -343,7 +346,10 @@ struct RoutineEditor: View {
             }
         }
         .navigationTitle(routine.name)
-        .toolbar { EditButton() }
+        .toolbar {
+            RoutineShareLink(routine: routine)
+            EditButton()
+        }
         .navigationDestination(isPresented: $showPicker) {
             ExercisePicker(onClose: { showPicker = false }) { picked in
                 for ex in picked { routine.insert(ex, in: context) }
