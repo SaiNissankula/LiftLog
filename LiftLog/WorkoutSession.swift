@@ -128,6 +128,7 @@ final class WorkoutSession {
         context.saveOrReport()
         workout = w
         current = w.ordered.first
+        visibleSets = []
         pane = current.map { .preSet($0) } ?? .idle
         pin = nil
         contextExpanded = false
@@ -187,6 +188,7 @@ final class WorkoutSession {
         stopRest()
         workout = nil
         current = nil
+        visibleSets = []
         pane = .idle
         pin = nil
         prBanner = nil
@@ -397,6 +399,31 @@ final class WorkoutSession {
         return workout?.ordered.lazy.compactMap(\.nextOpenSet).first
     }
 
+    /// Set rows the log shows right now, by `SetEntry.uid`. Reported by each row as it scrolls in
+    /// and out of view, so the bottom Tick button never logs a set the user can't see (F16).
+    private(set) var visibleSets: Set<String> = []
+
+    func setRow(_ set: SetEntry, isVisible: Bool) {
+        if isVisible { visibleSets.insert(set.uid) } else { visibleSets.remove(set.uid) }
+    }
+
+    /// Whether the bottom Tick button would log a set that is on screen.
+    var tickTargetInView: Bool {
+        tickTarget.map { visibleSets.contains($0.uid) } ?? false
+    }
+
+    /// The bottom Tick button. It logs `tickTarget` only when that set is on screen; otherwise the
+    /// press scrolls the log to it, so an eyes-free tick can't log an exercise you aren't looking at.
+    func tickButtonPress() {
+        guard let set = tickTarget else { return }
+        if tickTargetInView {
+            tick(set)
+        } else if let we = set.workoutExercise {
+            Feedback.tap()
+            reveal = we.persistentModelID
+        }
+    }
+
     func tick(_ set: SetEntry) {
         guard let we = set.workoutExercise, !set.isCompleted else { return }
         guard !requiresWeight(set) || set.weight > 0 else {
@@ -475,6 +502,8 @@ final class WorkoutSession {
             if case .resting(let we) = pane { pane = .preSet(we) }
         }
         set.completedAt = nil
+        // Reopening a set in another exercise means you're back on that exercise: Tick follows it.
+        if let we = set.workoutExercise, current !== we { editing(we) }
         Task { @MainActor in
             await Task.yield()
             for r in set.records ?? [] { context.delete(r) }
@@ -482,7 +511,9 @@ final class WorkoutSession {
         }
     }
 
-    /// Typing into a set row early: the pane moves to Before a set; the timer keeps running.
+    /// Working on a set row (typing, copying last time, RPE, set kind, adding sets): that exercise
+    /// becomes the current one, so Tick and the context follow it. The pane moves to Before a set;
+    /// the timer keeps running.
     func editing(_ we: WorkoutExercise) {
         guard workout != nil else { return }
         if case .summary = pane { return }
@@ -569,6 +600,14 @@ final class WorkoutSession {
         scheduleRestEnd()
         scheduleNotification(for: next)
         startOrUpdateActivity(for: next)
+    }
+
+    /// The exercise card's Rest time menu. Changes this workout's rest only; the exercise's default
+    /// (used the next time it's added) changes only when asked (#87).
+    func setRest(_ seconds: Int, for we: WorkoutExercise, makeDefault: Bool = false) {
+        Feedback.select()
+        we.restSeconds = seconds
+        if makeDefault { we.exercise?.defaultRestSeconds = seconds }
     }
 
     func adjustRest(by seconds: Int) {
