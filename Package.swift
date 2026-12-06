@@ -19,6 +19,8 @@ let package = Package(
             name: "LiftLogKitTests",
             dependencies: ["LiftLogKit"],
             path: "LiftLogKit/Tests/LiftLogKitTests",
+            // StoreSafetyTests reads and can update these fixtures in the source tree.
+            exclude: ["Fixtures"],
             swiftSettings: [.defaultIsolation(MainActor.self)]
         ),
     ]

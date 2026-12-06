@@ -10,21 +10,8 @@ struct LiftLogMacApp: App {
     private let storeProblem: StoreProblem?
 
     init() {
-        #if DEBUG
-        // Samples go in a throwaway store, so screenshots never touch real data.
-        let sample = !CloudSync.enabled && CommandLine.arguments.contains("-sample")
-        #else
-        let sample = false
-        #endif
-        if sample {
-            // swiftlint:disable:next force_try
-            container = try! LiftLogStore.container(cloud: false, inMemory: true)
-            storeProblem = nil
-        } else {
-            // Never crash on launch: fall back to local-only, then to an empty store.
-            (container, storeProblem) = StoreLoader.open(cloud: CloudSync.enabled)
-            if CloudSync.enabled, storeProblem == nil { SyncMonitor.shared.start() }
-        }
+        (container, storeProblem) = Self.openStore()
+        if CloudSync.enabled, storeProblem == nil { SyncMonitor.shared.start() }
         // With iCloud on, the exercise library comes from the phone. Seeding here too would
         // give every exercise twice once both devices sync.
         if !CloudSync.enabled { SeedData.seedIfNeeded(container.mainContext) }
@@ -35,6 +22,16 @@ struct LiftLogMacApp: App {
         WindowSnapshot.scheduleIfRequested()
         SyncReport.scheduleIfRequested(container.mainContext)
         #endif
+    }
+
+    private static func openStore() -> (ModelContainer, StoreProblem?) {
+        #if DEBUG
+        // Samples go in a throwaway store, so screenshots never touch real data.
+        if !CloudSync.enabled, CommandLine.arguments.contains("-sample") {
+            return (try! LiftLogStore.container(cloud: false, inMemory: true), nil)
+        }
+        #endif
+        return StoreLoader.open(cloud: CloudSync.enabled)
     }
 
     var body: some Scene {
@@ -102,6 +99,7 @@ struct SettingsView: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             LabeledContent("iCloud sync", value: CloudSync.enabled ? SyncMonitor.shared.summary : "Off in this build (data stays on this Mac)")
+            Link("Privacy Policy", destination: URL(string: "https://github.com/SaiNissankula/LiftLog/blob/main/docs/privacy.md")!)
         }
         .padding(20)
         .frame(width: 420)
