@@ -20,6 +20,8 @@ What's next for me: running the same loop on problems that have a paying custome
 
 **[Roadmap](ROADMAP.md)**: what shipped, how I prioritized it, the final experiment, and the future ideas I'd pick up if I came back. None of those ideas are commitments.
 
+**[Project board](https://github.com/users/SaiNissankula/projects/1)**: the live tracker of what's active, logged, parked and shipped, grouped by the job each item serves. `scripts/tracker/sync_tracker.py` turns it into a Markdown snapshot.
+
 <p>
   <img src="docs/screenshots/duo-open-resting.png" width="560" alt="Open and held wide: the log on the left, the rest timer on the right">
   <img src="docs/screenshots/duo-closed.png" width="200" alt="Closed: one column with the rest timer pinned to a strip at the top">
