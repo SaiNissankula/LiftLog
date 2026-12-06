@@ -37,6 +37,35 @@ struct WatchRoot: View {
                 if model.state.active {
                     WorkoutRemote()
                         .transition(.opacity)
+                } else if let next = model.state.upNext {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 6) {
+                            if let line = model.state.programLine {
+                                Text(line).font(.footnote).foregroundStyle(.secondary)
+                            }
+                            if model.state.restNext == true {
+                                Label("Rest suggested today", systemImage: "bed.double.fill")
+                                    .font(.footnote).foregroundStyle(Color(red: 0.62, green: 0.76, blue: 1))
+                            }
+                            Text(model.state.restNext == true ? "Next workout" : "Next up")
+                                .font(.footnote).foregroundStyle(.secondary)
+                            Text(next).font(.title3.bold()).lineLimit(2)
+                            Button {
+                                model.actionButtonPress()
+                            } label: {
+                                Label("Start", systemImage: "play.fill")
+                                    .font(.headline)
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                            }
+                            .tint(.liftGreen)
+                            .foregroundStyle(.black)
+                            .buttonStyle(.borderedProminent)
+                            Text("Or press the Action button")
+                                .font(.caption2).foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity)
+                        }
+                    }
+                    .transition(.opacity)
                 } else {
                     VStack(spacing: 8) {
                         Image(systemName: "dumbbell.fill")

@@ -25,10 +25,29 @@ PersonalRecord.reps: Int
 PersonalRecord.setEntry -> SetEntry
 PersonalRecord.value: Double
 PersonalRecord.weight: Double
+Program.breakAnsweredAt: Optional<Date>?
+Program.createdAt: Date
+Program.cycleStartedAt: Date
+Program.cyclesCompleted: Int
+Program.isActive: Bool
+Program.name: String
+Program.restsSkipped: Int
+Program.restsTaken: Int
+Program.versions -> ProgramVersion[]
+ProgramSlot.isRest: Bool
+ProgramSlot.order: Int
+ProgramSlot.routine -> Routine
+ProgramSlot.version -> ProgramVersion
+ProgramVersion.createdAt: Date
+ProgramVersion.number: Int
+ProgramVersion.program -> Program
+ProgramVersion.slots -> ProgramSlot[]
+ProgramVersion.workouts -> Workout[]
 Routine.createdAt: Date
 Routine.items -> RoutineExercise[]
 Routine.name: String
 Routine.notes: String
+Routine.programSlots -> ProgramSlot[]
 Routine.workouts -> Workout[]
 RoutineExercise.exercise -> Exercise
 RoutineExercise.order: Int
@@ -49,10 +68,13 @@ SetEntry.rpe: Optional<Double>?
 SetEntry.sideRaw: Optional<String>?
 SetEntry.weight: Double
 SetEntry.workoutExercise -> WorkoutExercise
+Workout.countsForProgram: Bool
 Workout.endedAt: Optional<Date>?
 Workout.exercises -> WorkoutExercise[]
 Workout.name: String
 Workout.notes: String
+Workout.programSlot: Int
+Workout.programVersion -> ProgramVersion
 Workout.routine -> Routine
 Workout.startedAt: Date
 WorkoutExercise.exercise -> Exercise

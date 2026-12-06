@@ -150,6 +150,8 @@ public final class Routine {
     public var items: [RoutineExercise]? = []
     @Relationship(deleteRule: .nullify, inverse: \Workout.routine)
     public var workouts: [Workout]? = []
+    @Relationship(deleteRule: .nullify, inverse: \ProgramSlot.routine)
+    public var programSlots: [ProgramSlot]? = []
 
     public init(name: String) { self.name = name }
 
@@ -189,6 +191,12 @@ public final class Workout {
     public var endedAt: Date?
     public var notes: String = ""
     public var routine: Routine?
+    /// The program version this workout was started from, if any.
+    public var programVersion: ProgramVersion?
+    /// The slot's `order` in that version, or -1.
+    public var programSlot: Int = -1
+    /// Ticked off its slot. False for a workout ended early and kept pending.
+    public var countsForProgram: Bool = false
     @Relationship(deleteRule: .cascade, inverse: \WorkoutExercise.workout)
     public var exercises: [WorkoutExercise]? = []
 

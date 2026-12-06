@@ -750,6 +750,7 @@ struct SummaryView: View {
                     }
                 }
                 MuscleVolume(workout: w)
+                ProgramEndEarly(workout: w)
                 VStack(spacing: 10) {
                     Button {
                         session.save()

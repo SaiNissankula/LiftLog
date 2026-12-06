@@ -23,6 +23,10 @@ nonisolated struct WatchState: Codable, Equatable, Sendable {
     var totalSets = 0
     /// The routine the Action button would start next, shown on complications when idle.
     var upNext: String?
+    /// Idle, with a program: "PPL + Upper · 2 of 6".
+    var programLine: String?
+    /// Idle, with a program: a rest day is next (the Start button still starts `upNext`).
+    var restNext: Bool?
 
     var isResting: Bool { (restEndsAt ?? .distantPast) > Date() }
 

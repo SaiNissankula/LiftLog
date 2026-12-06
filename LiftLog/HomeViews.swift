@@ -46,11 +46,21 @@ struct StartView: View {
 
 struct StartList: View {
     @Environment(WorkoutSession.self) private var session
-    @Query(sort: \Routine.createdAt) private var routines: [Routine]
+    @Query(sort: \Routine.createdAt) private var allRoutines: [Routine]
+    @Query(filter: #Predicate<Program> { $0.isActive }, sort: \Program.createdAt, order: .reverse)
+    private var active: [Program]
     let showRecent: Bool
+
+    /// With a program, the routines in its cycle live on its card; the rest list below it.
+    private var routines: [Routine] {
+        guard let p = active.first else { return allRoutines }
+        let inProgram = Set(p.routines.map(\.persistentModelID))
+        return allRoutines.filter { !inProgram.contains($0.persistentModelID) }
+    }
 
     var body: some View {
         List {
+            ProgramCard()
             Section {
                 Button {
                     session.startEmpty()
@@ -60,10 +70,13 @@ struct StartList: View {
                         .padding(.vertical, 6)
                 }
             }
-            Section("Routines") {
-                if routines.isEmpty {
+            Section(active.isEmpty ? "Routines" : "Other routines") {
+                if allRoutines.isEmpty {
                     Text("Make a routine in the Routines tab to start one in a tap.")
                         .foregroundStyle(.secondary)
+                } else if active.isEmpty {
+                    Text("Set up a program in the Routines tab and the next workout waits here.")
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
                 ForEach(routines) { r in
                     Button {
@@ -167,43 +180,96 @@ struct RecentPanel: View {
 
 // MARK: - Routines
 
+/// What the Routines list can show on the right.
+enum RoutinesPick: Hashable {
+    case routine(Routine)
+    case program(Program)
+}
+
 struct RoutinesView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \Routine.createdAt) private var routines: [Routine]
-    @State private var selection: Routine?
+    @Query(sort: \Program.createdAt) private var programs: [Program]
+    @State private var selection: RoutinesPick?
+    @State private var query = ""
+
+    private func matches(_ name: String) -> Bool {
+        query.isEmpty || name.localizedCaseInsensitiveContains(query)
+    }
 
     var body: some View {
+        // Program → Routines: each program with its routines under it, then routines in no program.
+        let inPrograms = Set(programs.flatMap { $0.routines.map(\.persistentModelID) })
+        let loose = routines.filter { !inPrograms.contains($0.persistentModelID) && matches($0.name) }
         NavigationSplitView {
             List(selection: $selection) {
-                ForEach(routines) { r in
-                    NavigationLink(value: r) {
-                        VStack(alignment: .leading) {
-                            Text(r.name.isEmpty ? "Untitled" : r.name).font(.headline)
-                            Text("\(r.orderedItems.count) exercises").font(.caption).foregroundStyle(.secondary)
+                Section("Programs") {
+                    ForEach(programs) { p in
+                        let nested = p.routines.filter { matches($0.name) }
+                        if matches(p.name) || !nested.isEmpty {
+                            NavigationLink(value: RoutinesPick.program(p)) { ProgramRow(program: p) }
+                                .swipeActions {
+                                    Button("Delete", role: .destructive) {
+                                        context.delete(p)
+                                        try? context.save()
+                                    }
+                                }
+                            ForEach(matches(p.name) ? p.routines : nested) { r in
+                                NavigationLink(value: RoutinesPick.routine(r)) { routineRow(r).padding(.leading, 18) }
+                            }
                         }
                     }
+                    if query.isEmpty {
+                        Button {
+                            let p = Program.make(named: "New program", in: context)
+                            if programs.allSatisfy({ !$0.isActive }) { p.activate(in: context) }
+                            try? context.save()
+                            selection = .program(p)
+                        } label: { Label("New program", systemImage: "plus") }
+                    }
                 }
-                .onDelete { idx in
-                    for i in idx { context.delete(routines[i]) }
-                    try? context.save()
+                if !loose.isEmpty || programs.isEmpty {
+                Section(programs.isEmpty ? "Routines" : "Not in a program") {
+                    ForEach(loose) { r in
+                        NavigationLink(value: RoutinesPick.routine(r)) { routineRow(r) }
+                            .swipeActions {
+                                Button("Delete", role: .destructive) {
+                                    context.delete(r)
+                                    try? context.save()
+                                }
+                            }
+                    }
+                }
                 }
             }
+            .searchable(text: $query, prompt: "Search routines and programs")
             .navigationTitle("Routines")
             .toolbar {
                 Button {
                     let r = Routine(name: "New routine")
                     context.insert(r)
                     try? context.save()
-                    selection = r
+                    selection = .routine(r)
                 } label: { Label("New routine", systemImage: "plus") }
             }
         } detail: {
-            if let r = selection {
+            switch selection {
+            case .routine(let r):
                 NavigationStack { RoutineEditor(routine: r) }
                     .id(r.persistentModelID)
-            } else {
-                ContentUnavailableView("Pick a routine", systemImage: "list.bullet.rectangle")
+            case .program(let p):
+                NavigationStack { ProgramEditor(program: p) }
+                    .id(p.persistentModelID)
+            case nil:
+                ContentUnavailableView("Pick a program or routine", systemImage: "list.bullet.rectangle")
             }
+        }
+    }
+
+    private func routineRow(_ r: Routine) -> some View {
+        VStack(alignment: .leading) {
+            Text(r.name.isEmpty ? "Untitled" : r.name).font(.headline)
+            Text("\(r.orderedItems.count) exercises").font(.caption).foregroundStyle(.secondary)
         }
     }
 }
