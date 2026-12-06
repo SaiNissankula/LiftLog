@@ -1,6 +1,6 @@
 # Roadmap
 
-**LiftLog is wrapped up as a portfolio piece, with one final experiment in progress.** It's an exploratory project with a TestFlight build, and it isn't being launched commercially ([why](README.md#why-im-stopping-here)). This page keeps what shipped, how I prioritized it, and the final experiment. Everything under Future ideas is **ideas, not commitments**: the backlog I'd pick up if I came back. Each line links to its GitHub issue, which holds the detail.
+**LiftLog is launching free on the App Store as an Apple-platform showcase.** The App Clip for shared routines ([#97](https://github.com/SaiNissankula/LiftLog/issues/97)) is the last feature. After launch I run one month of small paid ads as a learning exercise, then hold a kill review at launch + 30 days: I kill it if fewer than 20% of installs log a workout in week 2, or if there's less than 1 organic install for every 5 paid ([plan](README.md#launch-plan-and-kill-criteria)). This page keeps what shipped, how I prioritized it, and the last feature. Everything under Future ideas is **ideas, not commitments**: the backlog I'd pick up if the kill review says keep going. Each line links to its GitHub issue, which holds the detail.
 
 ## How I prioritize
 
