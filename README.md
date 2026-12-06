@@ -4,6 +4,8 @@
 
 A strength-training logger built for a foldable phone. When the phone is open, the left half is your workout log and the right half shows whatever you need at that moment. An Apple Watch app lets you tick sets and run rest without touching the phone.
 
+I built LiftLog with help from Claude and OpenAI Codex.
+
 **[Roadmap](ROADMAP.md)**: what's next and how I prioritize it. Programs are first.
 
 <p>
