@@ -1,17 +1,17 @@
 # Privacy policy
 
-_Last updated: December 5, 2026_
+_Last updated December 6, 2026_
 
-LiftLog doesn't collect any data. There are no accounts, ads, analytics or tracking, and the developer has no servers.
+LiftLog has no app accounts, ads, analytics, tracking or developer-operated servers. The developer does not receive workout or Health data.
 
-**Your workouts stay with you.** They're stored on your iPhone. If you turn on iCloud for LiftLog, they sync through your own private iCloud account using Apple's CloudKit. Only you can read them; the developer can't.
+**Workout data and iCloud.** LiftLog stores workouts, routines and programs on your device. When iCloud is available and enabled for LiftLog, Apple’s CloudKit syncs that data through the private database associated with your iCloud account. The developer cannot read the contents of that database. You can turn off LiftLog’s access to iCloud in your device’s iCloud settings.
 
-**Apple Health.** If you allow it, LiftLog saves finished workouts to Apple Health. On Apple Watch, it reads heart rate and active energy during a workout so it can show them. LiftLog doesn't read any other Health data, and Health data never leaves Apple's systems through LiftLog.
+**Apple Health and Music.** With permission, LiftLog saves strength workouts to Apple Health. The Watch app reads heart rate during workouts and uses active energy for the saved workout. With Music permission, the iPhone app reads the current track and lets you control playback. LiftLog does not send Health or Music information to the developer. You can revoke permissions in your device settings.
 
-**Files you import or export.** CSV files you import from Strong or Hevy are read on your device. CSV exports are created on your device and go only where you choose to share them.
+**Import, export and sharing.** LiftLog reads Strong and Hevy CSV files on your device. Exports are shared with the destination you choose. When you send a program in Messages, the recipients can see its contents, including program and exercise names and set targets. LiftLog makes local copies of program summaries available to its Messages extension. Recipients can retain copies of anything you share.
 
-**Notifications.** Rest-timer alerts are scheduled on your device. Nothing is sent from a server.
+**Retention and deletion.** LiftLog keeps records in its local store and, when enabled, in your private iCloud database. You can delete workout records in History and manage LiftLog’s iCloud storage in your Apple Account settings. Use the Health app to remove workouts previously saved there. Exports and messages are copies you manage separately.
 
-**Children.** LiftLog isn't directed at children and collects nothing from anyone.
+**Notifications.** Rest-timer alerts are scheduled on your device.
 
-**Contact.** Questions: open an issue at https://github.com/SaiNissankula/LiftLog/issues
+**Contact.** For support or privacy questions, open a [GitHub issue](https://github.com/SaiNissankula/LiftLog/issues). Issues are public, so omit private workout or Health information.

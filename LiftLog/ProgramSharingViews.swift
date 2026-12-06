@@ -264,14 +264,13 @@ struct PendingProgramImportSection: View {
     }
 
     private func slotFlowText(_ slots: [SharedProgram.SlotSummary]) -> Text {
-        var combined = Text("")
-        for (idx, s) in slots.enumerated() {
-            if idx > 0 { combined = combined + Text(" · ").foregroundStyle(.secondary) }
-            let part = Text("\(idx + 1). \(s.title)")
-                .foregroundStyle(s.isRest ? Color.restBlue : Color.primary)
-            combined = combined + part
+        let separator = Text(" · ").foregroundStyle(.secondary)
+        return slots.enumerated().reduce(Text("")) { combined, entry in
+            let (index, slot) = entry
+            let part = Text("\(index + 1). \(slot.title)")
+                .foregroundStyle(slot.isRest ? Color.restBlue : Color.primary)
+            return index == 0 ? part : Text("\(combined)\(separator)\(part)")
         }
-        return combined
     }
 
     private func footnote(missing: [String]) -> String {

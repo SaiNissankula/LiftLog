@@ -523,6 +523,9 @@ struct SettingsView: View {
                          ? "Workouts sync to your other devices through your private iCloud. Nobody else can see them."
                          : "Sync is on in App Store builds. Export a CSV to back up.")
                 }
+                Section {
+                    Link("Privacy Policy", destination: URL(string: "https://github.com/SaiNissankula/LiftLog/blob/main/docs/privacy.md")!)
+                }
             }
             .navigationTitle("Settings")
         } detail: {

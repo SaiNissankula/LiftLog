@@ -813,7 +813,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/LiftLogWatch-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = LiftLog;
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "LiftLog reads your heart rate during workouts.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "LiftLog reads heart rate and active energy during workouts to show heart rate and include workout metrics in Health.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "LiftLog saves your strength workouts to Health.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.sainissankula.liftlog;
@@ -849,7 +849,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Config/LiftLogWatch-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = LiftLog;
-				INFOPLIST_KEY_NSHealthShareUsageDescription = "LiftLog reads your heart rate during workouts.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "LiftLog reads heart rate and active energy during workouts to show heart rate and include workout metrics in Health.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "LiftLog saves your strength workouts to Health.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
 				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = com.sainissankula.liftlog;

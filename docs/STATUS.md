@@ -4,7 +4,7 @@ Last updated December 6, 2026.
 
 ## Summary
 
-**LiftLog is wrapped up as a portfolio piece, with one final experiment in progress: an App Clip for shared routines (#97).** It's an exploratory project: it runs on my iPhone and Apple Watch Ultra, the Mac app builds routines and programs, and all three sync through iCloud. A TestFlight build exists. It is not on the App Store and isn't being launched commercially ([why](../README.md#why-im-stopping-here)). The last work was fixing the bugs that could make logged data wrong: Tick logging a set that isn't on screen, and a mid-workout rest change rewriting the exercise default (#87). Apart from the App Clip, nothing else is planned; the open issues and the [roadmap](../ROADMAP.md) are future ideas, not commitments.
+**LiftLog is wrapped up as a portfolio piece, with one final experiment in progress: an App Clip for shared routines (#97).** It's an exploratory project: it runs on my iPhone and Apple Watch Ultra, the Mac app builds routines and programs, and all three sync through iCloud. A TestFlight build exists. A free public iPhone release is planned for the App Clip experiment ([why](../README.md#why-im-stopping-here)). The last work was fixing the bugs that could make logged data wrong: Tick logging a set that isn't on screen, and a mid-workout rest change rewriting the exercise default (#87). Apart from the App Clip, nothing else is planned; the open issues and the [roadmap](../ROADMAP.md) are future ideas, not commitments.
 
 ## Features
 
@@ -28,15 +28,15 @@ Last updated December 6, 2026.
 
 ## Tests
 
-CI runs both suites and the Mac build on every PR, and checks that the deployment targets don't need a beta OS (#73).
+CI selects the iOS test suite, Mac build and LiftLogKit tests by changed paths. Changes that trigger a build also check deployment targets against the public OS versions (#73).
 
 ```bash
 xcodebuild test -project LiftLog.xcodeproj -scheme LiftLog -destination 'platform=iOS Simulator,name=iPhone Duo'
-cd LiftLogKit && swift test
+swift test
 ```
 
-- **App tests** (61, `LiftLogTests/`): calculations, models, the workout session, programs, CSV, the Action button, watch commands.
-- **Kit tests** (60, `LiftLogKit/Tests/`): the CloudKit schema snapshot, store safety, routines, programs, muscle tags, store maintenance (units, merges, snapshots, IDs) and store health.
+- **App tests** (`LiftLogTests/`): calculations, models, the workout session, programs, CSV, the Action button, watch commands.
+- **Kit tests** (`LiftLogKit/Tests/`): the CloudKit schema snapshot, store safety, routines, programs, muscle tags, store maintenance (units, merges, snapshots, IDs) and store health.
 
 ### Not covered by tests
 
@@ -46,7 +46,7 @@ cd LiftLogKit && swift test
 
 ## Release
 
-The CloudKit schema is deployed to Production (#23), and CI uploads a TestFlight build on every green build of main that changes the shipped app. There's no App Store release planned.
+The CloudKit schema is deployed to Production (#23). CI uploads TestFlight builds for changes to shipped inputs, with separate iPhone and Mac versions. The [App Store submission kit](app-store.md) covers the public iPhone release.
 
 ## Known gaps
 

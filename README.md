@@ -170,7 +170,9 @@ You can swipe to pin a view (plate loader, last session, trend), and the next ti
 ```
 LiftLog/          iPhone app
 LiftLogKit/       Shared data model (Swift package), used by the iPhone and Mac apps
-Mac/              Mac routine builder (see Mac/README.md)
+Mac/              Mac routine and program builder (see Mac/README.md)
+LiftLogMessages/  iMessage extension for sharing programs
+MessagesShared/   Shared Messages presentation code
 LiftLogWatch/     Apple Watch app
 LiftLogWatchWidgets/  Watch complications
 LiftLogWidgets/   Live Activity for the rest timer
@@ -181,11 +183,11 @@ WatchShared/      Phone ↔ watch sync model (app + watch)
 
 ### Running it
 
-Open `LiftLog.xcodeproj` in Xcode 27 or later. In Signing & Capabilities, set your own Team for the LiftLog, LiftLogWidgets and LiftLogWatch targets, and change the bundle ID prefix if it's taken. Run the **LiftLog** scheme.
+Open `LiftLog.xcodeproj` in Xcode 27.2 or later and select the **LiftLog** scheme. Use an iOS 27.1 or later simulator for local development. Device builds require a team and provisioning for the app and its four embedded targets. See the [submission kit](docs/app-store.md) for the target list.
 
 In a Debug build, the `-demo` launch argument seeds four weeks of history and starts a routine, so every pane has something to show. Add `-shot rest`, `-shot picker`, `-shot summary` or `-shot home` to open a specific screen for screenshots, or `-importCSV /path/to/export.csv` to test an import.
 
-Builds on a real iPhone, and every Mac build, sync through iCloud and need the paid developer team. Simulator builds keep data local.
+Simulator Debug builds use local storage. iPhone device builds and the Mac companion use private iCloud sync. See [Mac setup](Mac/README.md) for the companion app.
 
 Which Xcode makes which build: **TestFlight and App Store builds use the release Xcode** (27.2 now), because App Store Connect refuses uploads from a beta. The deployment targets stay at or below the latest public iOS and watchOS, and CI checks that (`scripts/ci/check-deployment-targets.sh`). Use the beta Xcode only to install on a phone or watch that runs a beta OS. A newer API goes behind `if #available` with a fallback.
 
@@ -196,15 +198,11 @@ The **LiftLogTests** target covers the lifting math, auto-fill, left/right sets,
 - **Additive-only CloudKit check:** fails if a field that's in the CloudKit Production schema is removed, renamed or retyped.
 - **Mac ↔ phone round trip:** a routine built the way the Mac builds it reads back intact from a second container.
 
-One GitHub Actions run does all of it on every pull request and every push to main: the LiftLogKit tests, the Mac build, and the iPhone and watch tests.
+GitHub Actions selects the iOS test suite, Mac build and LiftLogKit tests based on changed paths. The iOS suite covers phone-side Watch commands and builds the Watch targets. See the [submission kit](docs/app-store.md) for paired-device checks.
 
 ## Business model
 
-> **Update:** the one-time $2.99 plan below is being reconsidered. See [Lesson learned](#lesson-learned-building-isnt-the-bottleneck-distribution-is) for the current, unvalidated hypothesis: free for lifters, a paid coach tier.
-
-A one-time **$2.99**, no subscription, no ads, no data collection. The goal is a tool I'd pay for myself, priced so nobody has to think about it. The App Store kit (listing copy, privacy policy, screenshots, steps to submit) is in [`docs/app-store.md`](docs/app-store.md).
-
-Technically it's been profitable since the first idea: the whole build cost one $20 Claude plan. The real break-even is the $99/year Apple developer fee, about 40 sales.
+The public build is planned as a free download. The original $2.99 one-time purchase was a pricing experiment. The [App Store submission kit](docs/app-store.md) contains the current listing and release checklist.
 
 ### Revenue hypotheses (unvalidated, open question)
 
