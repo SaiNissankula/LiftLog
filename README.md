@@ -171,6 +171,8 @@ In a Debug build, the `-demo` launch argument seeds four weeks of history and st
 
 Builds on a real iPhone, and every Mac build, sync through iCloud and need the paid developer team. Simulator builds keep data local.
 
+Which Xcode makes which build: **TestFlight and App Store builds use the release Xcode** (27.2 now), because App Store Connect refuses uploads from a beta. The deployment targets stay at or below the latest public iOS and watchOS, and CI checks that (`scripts/ci/check-deployment-targets.sh`). Use the beta Xcode only to install on a phone or watch that runs a beta OS. A newer API goes behind `if #available` with a fallback.
+
 The **LiftLogTests** target covers the lifting math, auto-fill, left/right sets, carries, PRs, the Action button and Strong/Hevy import and export. Run them with ⌘U in Xcode. `swift test` runs the LiftLogKit tests, including the store safety tests:
 
 - **Schema snapshot:** fails when the data model changes, until the change is accepted on purpose.

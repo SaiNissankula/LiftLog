@@ -26,6 +26,9 @@ jobs:
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
 
+      - name: Deployment targets run on the public OS releases (#73)
+        run: scripts/ci/check-deployment-targets.sh
+
       - name: Pick an iPhone simulator
         id: sim
         run: |
