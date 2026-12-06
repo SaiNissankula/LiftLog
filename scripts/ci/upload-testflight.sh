@@ -30,6 +30,16 @@ printf '%s' "${APPLE_DISTRIBUTION_P12:?}" | base64 -D > "$work/identity.p12"
 security import "$work/identity.p12" -k "$keychain" -P "${APPLE_DISTRIBUTION_PASSWORD:?}" -T /usr/bin/codesign -T /usr/bin/security
 unset APPLE_DISTRIBUTION_P12 APPLE_DISTRIBUTION_PASSWORD
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
+printf '%s' "${APPLE_STORE_PROFILES:?}" | base64 -D > "$work/profiles.zip"
+unset APPLE_STORE_PROFILES
+unzip -q "$work/profiles.zip" -d "$work/profiles"
+profiles_dir="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+mkdir -p "$profiles_dir"
+for profile in "$work"/profiles/*.mobileprovision; do
+  security cms -D -i "$profile" > "$work/profile.plist"
+  uuid=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$work/profile.plist")
+  cp "$profile" "$profiles_dir/$uuid.mobileprovision"
+done
 # The GitHub-hosted Mac is disposable. Keep its login keychain available for automatic provisioning.
 security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.keychain-db"
 printf '%s\n' "$ASC_PRIVATE_KEY" > "$key"
@@ -38,7 +48,8 @@ auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKey
 archive="$RUNNER_TEMP/LiftLog.xcarchive"
 xcodebuild archive -project LiftLog.xcodeproj -scheme LiftLog -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$archive" \
-  "${auth[@]}" \
+  CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY='Apple Distribution' \
+  'PROVISIONING_PROFILE_SPECIFIER=LiftLog CI Store $(PRODUCT_BUNDLE_IDENTIFIER)' \
   CURRENT_PROJECT_VERSION="$((300000000000 + GITHUB_RUN_ID))"
 xcodebuild -exportArchive -archivePath "$archive" -exportPath "$RUNNER_TEMP/LiftLog-export" \
   -exportOptionsPlist scripts/ci/TestFlightExport.plist "${auth[@]}"
