@@ -16,7 +16,7 @@ Sizes: S, M, L and XL. They're estimates, not commitments.
 
 ## Now
 
-- **[Programs: multi-week plans with a schedule](https://github.com/SaiNissankula/LiftLog/issues/43)** (XL). Neither Strong nor Hevy schedules a plan. This is the differentiator.
+- **[Programs: repeating cycles of routines (1–14 days)](https://github.com/SaiNissankula/LiftLog/issues/43)** (L). Neither Strong nor Hevy schedules a plan. This is the differentiator.
 - [Finishing both sides of a set doesn't always end the switch-sides timer](https://github.com/SaiNissankula/LiftLog/issues/27) (S, bug)
 - [Block ticking a set with 0 weight](https://github.com/SaiNissankula/LiftLog/issues/28) (S)
 - [Exercise notes during a workout, with pinned notes](https://github.com/SaiNissankula/LiftLog/issues/32) (S)
