@@ -18,15 +18,14 @@ jobs:
     outputs:
       code: ${{ steps.diff.outputs.code }}
       mobile: ${{ steps.diff.outputs.mobile }}
+      mac: ${{ steps.diff.outputs.mac }}
+      ios: ${{ steps.diff.outputs.ios }}
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      # Code: Swift, Xcode project and package files, entitlements, plists, privacy manifests,
-      # asset catalogs, build settings, schemes, CI scripts and workflows.
-      # Docs, the roadmap, the wiki and images are not code.
       - name: Compare with the base
         id: diff
         env:
@@ -36,36 +35,17 @@ jobs:
           BEFORE: ${{ github.event.before }}
           AFTER: ${{ github.sha }}
         run: |
-          code=true
-          mobile=false
           case "$EVENT" in
-            pull_request) base="$PR_BASE"; head="$PR_HEAD"; range="$base...$head" ;;
-            push) base="$BEFORE"; head="$AFTER"; range="$base..$head" ;;
-            *) base="" ;;
+            pull_request) range="$PR_BASE...$PR_HEAD" ;;
+            push) range="$BEFORE..$AFTER" ;;
+            *) python3 -I scripts/ci/changed_targets.py; exit ;;
           esac
-          if [ -n "$base" ] && [ "$base" != "0000000000000000000000000000000000000000" ] \
-             && git cat-file -e "$base^{commit}" 2>/dev/null \
-             && files=$(git diff --no-renames --name-only "$range"); then
-            echo "Changed files:"; echo "$files"
-            pattern='\.(swift|pbxproj|entitlements|plist|xcprivacy|xcconfig|xcscheme|xcstrings|strings|h|m)$|\.xcodeproj/|\.xcassets/|(^|/)Package\.(swift|resolved)$|^scripts/|^\.github/|^\.changes/'
-            # Inputs shipped in the iPhone archive, including the embedded watch app.
-            mobile_pattern='^(LiftLog/|LiftLogWatch/|LiftLogWidgets/|LiftLogWatchWidgets/|LiftLogMessages/|WatchShared/|MessagesShared/|Shared/|LiftLogKit/Sources/|Config/|LiftLog\.xcodeproj/|Package\.(swift|resolved)$)'
-            if grep -Eq "$mobile_pattern" <<< "$files"; then mobile=true; fi
-            if [ "$mobile" = false ] && grep -Eq '^\.changes/' <<< "$files"; then
-              echo "::error::Version notes are only for iPhone or Watch releases."
-              exit 1
-            fi
-            if [ "$mobile" = false ] && ! grep -Eq "$pattern" <<< "$files"; then code=false; fi
-          else
-            echo "No usable base to compare with, so treat it as a code change."
-          fi
-          echo "mobile=$mobile" >> "$GITHUB_OUTPUT"
-          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+          python3 -I scripts/ci/changed_targets.py "$range"
 
   test:
     name: Build and unit tests
     needs: changes
-    # Runs even if the change check fails, and then builds and tests everything.
+    # Surface change detection failures in the required check.
     if: ${{ !cancelled() }}
     # A change with no code still reports this required check, quickly, on Linux.
     runs-on: ${{ needs.changes.outputs.code == 'false' && 'ubuntu-latest' || 'xcode-27' }}
@@ -107,7 +87,7 @@ jobs:
         run: scripts/ci/check-deployment-targets.sh
 
       - name: Pick an iPhone simulator
-        if: needs.changes.outputs.code != 'false'
+        if: needs.changes.outputs.ios == 'true'
         id: sim
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 -c '
@@ -128,7 +108,7 @@ jobs:
           swift test --xunit-output build/kit.xml
 
       - name: Build the Mac app
-        if: needs.changes.outputs.code != 'false'
+        if: needs.changes.outputs.mac == 'true'
         run: |
           mkdir -p build
           status=0
@@ -145,7 +125,7 @@ jobs:
           exit $status
 
       - name: Test
-        if: needs.changes.outputs.code != 'false'
+        if: needs.changes.outputs.ios == 'true'
         run: |
           mkdir -p build
           status=0
@@ -169,6 +149,8 @@ jobs:
       - name: Count app and package tests
         id: count
         if: always() && needs.changes.outputs.code != 'false'
+        env:
+          EXPECT_APP_TESTS: ${{ needs.changes.outputs.ios }}
         run: python3 -I scripts/ci/test_counts.py
 
       - name: Keep the results

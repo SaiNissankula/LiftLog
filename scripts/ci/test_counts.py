@@ -19,9 +19,13 @@ kit = counts(build.glob("kit*.xml"))
 app = counts(build.glob("junit.xml"))
 passed, total = map(sum, zip(kit, app))
 label = f"{passed}/{total} tests passed"
-if not all((kit[1], app[1])):
+expect_app = os.environ.get("EXPECT_APP_TESTS", "true") == "true"
+if not kit[1] or (expect_app and not app[1]):
     label += " (incomplete results)"
 with open(os.environ["GITHUB_OUTPUT"], "a") as output:
     print(f"label={label}", file=output)
 with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
-    print(f"\n## {label}\n\nLiftLogKit {kit[0]}/{kit[1]} · iPhone {app[0]}/{app[1]}", file=summary)
+    suites = f"LiftLogKit {kit[0]}/{kit[1]}"
+    if expect_app:
+        suites += f" · iPhone {app[0]}/{app[1]}"
+    print(f"\n## {label}\n\n{suites}", file=summary)
