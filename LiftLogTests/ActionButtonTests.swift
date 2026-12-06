@@ -63,6 +63,8 @@ struct ActionButtonTests {
         #expect(first.isCompleted)
         #expect(session.restEndsAt != nil)
 
+        // A slow CI runner can outlast the rest, so push its end well out before pressing.
+        session.adjustRest(by: 3600)
         guard case .skippedRest = session.actionButtonPress() else { Issue.record("should skip rest"); return }
         #expect(!session.isResting)
         #expect(we.orderedSets[1].isCompleted == false, "skipping rest doesn't log a set")
