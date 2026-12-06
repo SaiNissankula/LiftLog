@@ -51,6 +51,7 @@ struct StartList: View {
 
     var body: some View {
         List {
+            ProgramCard()
             Section {
                 Button {
                     session.startEmpty()
@@ -167,25 +168,49 @@ struct RecentPanel: View {
 
 // MARK: - Routines
 
+/// What the Routines list can show on the right.
+enum RoutinesPick: Hashable {
+    case routine(Routine)
+    case program(Program)
+}
+
 struct RoutinesView: View {
     @Environment(\.modelContext) private var context
     @Query(sort: \Routine.createdAt) private var routines: [Routine]
-    @State private var selection: Routine?
+    @Query(sort: \Program.createdAt) private var programs: [Program]
+    @State private var selection: RoutinesPick?
 
     var body: some View {
         NavigationSplitView {
             List(selection: $selection) {
-                ForEach(routines) { r in
-                    NavigationLink(value: r) {
-                        VStack(alignment: .leading) {
-                            Text(r.name.isEmpty ? "Untitled" : r.name).font(.headline)
-                            Text("\(r.orderedItems.count) exercises").font(.caption).foregroundStyle(.secondary)
+                Section("Programs") {
+                    ForEach(programs) { p in
+                        NavigationLink(value: RoutinesPick.program(p)) { ProgramRow(program: p) }
+                    }
+                    .onDelete { idx in
+                        for i in idx { context.delete(programs[i]) }
+                        try? context.save()
+                    }
+                    Button {
+                        let p = Program.make(named: "New program", in: context)
+                        if programs.allSatisfy({ !$0.isActive }) { p.activate(in: context) }
+                        try? context.save()
+                        selection = .program(p)
+                    } label: { Label("New program", systemImage: "plus") }
+                }
+                Section("Routines") {
+                    ForEach(routines) { r in
+                        NavigationLink(value: RoutinesPick.routine(r)) {
+                            VStack(alignment: .leading) {
+                                Text(r.name.isEmpty ? "Untitled" : r.name).font(.headline)
+                                Text("\(r.orderedItems.count) exercises").font(.caption).foregroundStyle(.secondary)
+                            }
                         }
                     }
-                }
-                .onDelete { idx in
-                    for i in idx { context.delete(routines[i]) }
-                    try? context.save()
+                    .onDelete { idx in
+                        for i in idx { context.delete(routines[i]) }
+                        try? context.save()
+                    }
                 }
             }
             .navigationTitle("Routines")
@@ -194,15 +219,19 @@ struct RoutinesView: View {
                     let r = Routine(name: "New routine")
                     context.insert(r)
                     try? context.save()
-                    selection = r
+                    selection = .routine(r)
                 } label: { Label("New routine", systemImage: "plus") }
             }
         } detail: {
-            if let r = selection {
+            switch selection {
+            case .routine(let r):
                 NavigationStack { RoutineEditor(routine: r) }
                     .id(r.persistentModelID)
-            } else {
-                ContentUnavailableView("Pick a routine", systemImage: "list.bullet.rectangle")
+            case .program(let p):
+                NavigationStack { ProgramEditor(program: p) }
+                    .id(p.persistentModelID)
+            case nil:
+                ContentUnavailableView("Pick a routine or program", systemImage: "list.bullet.rectangle")
             }
         }
     }

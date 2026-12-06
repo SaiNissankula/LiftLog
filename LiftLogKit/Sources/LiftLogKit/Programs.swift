@@ -1,0 +1,262 @@
+import Foundation
+import SwiftData
+
+/// A program is a repeating cycle of 1 to 14 workouts. It tracks what's done this cycle, not dates:
+/// dates only feed hints. One program is active at a time.
+///
+/// Progress isn't stored as a list. It's worked out from the workouts that counted toward the
+/// program since `cycleStartedAt`, so an edit (a new version) or a sync from another device
+/// can't leave it out of step.
+@Model
+public final class Program {
+    public var name: String = ""
+    public var createdAt: Date = Date()
+    public var isActive: Bool = false
+    /// Workouts that ended at or before this belong to earlier cycles.
+    public var cycleStartedAt: Date = Date()
+    public var cyclesCompleted: Int = 0
+    /// When the long-break question ("resume or restart?") was last answered.
+    public var breakAnsweredAt: Date?
+    @Relationship(deleteRule: .cascade, inverse: \ProgramVersion.program)
+    public var versions: [ProgramVersion]? = []
+
+    public init(name: String) {
+        self.name = name
+        self.createdAt = Date()
+        self.cycleStartedAt = Date()
+    }
+
+    public static let maxWorkouts = 14
+    public static let longBreakDays = 10
+}
+
+/// The cycle as it was at one point. Editing a program that has workouts logged against it makes a
+/// new version, so past workouts keep the version they ran.
+@Model
+public final class ProgramVersion {
+    public var program: Program?
+    public var number: Int = 1
+    public var createdAt: Date = Date()
+    @Relationship(deleteRule: .cascade, inverse: \ProgramSlot.version)
+    public var slots: [ProgramSlot]? = []
+    @Relationship(deleteRule: .nullify, inverse: \Workout.programVersion)
+    public var workouts: [Workout]? = []
+
+    public init(number: Int) {
+        self.number = number
+        self.createdAt = Date()
+    }
+
+    public var orderedSlots: [ProgramSlot] { (slots ?? []).sorted { $0.order < $1.order } }
+}
+
+/// One workout in the cycle. The same routine can fill more than one slot.
+@Model
+public final class ProgramSlot {
+    public var version: ProgramVersion?
+    public var routine: Routine?
+    public var order: Int = 0
+
+    public init(routine: Routine, order: Int) {
+        self.routine = routine
+        self.order = order
+    }
+}
+
+// MARK: - Progress
+
+public extension Program {
+    /// The active program, if there is one. With two marked active (a sync race), the newest wins.
+    static func active(in context: ModelContext) -> Program? {
+        let d = FetchDescriptor<Program>(predicate: #Predicate { $0.isActive },
+                                         sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
+        return (try? context.fetch(d))?.first
+    }
+
+    var currentVersion: ProgramVersion? { (versions ?? []).max { $0.number < $1.number } }
+
+    /// The current cycle, in order. Slots whose routine was deleted drop out.
+    var cycle: [ProgramSlot] { (currentVersion?.orderedSlots ?? []).filter { $0.routine != nil } }
+
+    /// Finished workouts that counted toward this program, oldest first, from every version.
+    var countedWorkouts: [Workout] {
+        (versions ?? []).flatMap { $0.workouts ?? [] }
+            .filter { $0.countsForProgram && $0.endedAt != nil }
+            .sorted { $0.endedAt! < $1.endedAt! }
+    }
+
+    /// Counted workouts in the current cycle.
+    var cycleWorkouts: [Workout] { countedWorkouts.filter { $0.endedAt! > cycleStartedAt } }
+
+    /// Positions in `cycle` done this cycle. A workout from the current version fills its own slot;
+    /// one from an older version fills the first open slot with the same routine.
+    var donePositions: Set<Int> {
+        let slots = cycle
+        let current = currentVersion
+        var done = Set<Int>()
+        for w in cycleWorkouts {
+            if w.programVersion === current, let i = slots.firstIndex(where: { $0.order == w.programSlot }),
+               !done.contains(i), slots[i].routine === w.routine {
+                done.insert(i)
+            } else if let i = slots.indices.first(where: { !done.contains($0) && slots[$0].routine === w.routine }) {
+                done.insert(i)
+            }
+        }
+        return done
+    }
+
+    /// The first workout not done this cycle.
+    var nextUp: ProgramSlot? {
+        let done = donePositions
+        return cycle.indices.first { !done.contains($0) }.map { cycle[$0] }
+    }
+
+    /// Workouts left this cycle, in order, next up first.
+    var remaining: [ProgramSlot] {
+        let done = donePositions
+        return cycle.indices.filter { !done.contains($0) }.map { cycle[$0] }
+    }
+
+    var progress: (done: Int, total: Int) { (donePositions.count, cycle.count) }
+
+    /// Called after a workout is saved. When it finished the cycle, the next one starts.
+    func workoutSaved(_ workout: Workout) {
+        guard workout.countsForProgram, workout.programVersion?.program === self,
+              let end = workout.endedAt, !cycle.isEmpty, donePositions.count == cycle.count else { return }
+        cyclesCompleted += 1
+        cycleStartedAt = end
+    }
+
+    /// Days since the last counted workout, when it's been at least `longBreakDays`, there's
+    /// progress to lose, and the question hasn't been answered since.
+    func longBreak(now: Date = Date()) -> Int? {
+        guard let last = countedWorkouts.last?.endedAt, progress.done > 0 else { return nil }
+        if let answered = breakAnsweredAt, answered > last { return nil }
+        let days = Calendar.current.dateComponents([.day], from: last, to: now).day ?? 0
+        return days >= Self.longBreakDays ? days : nil
+    }
+
+    func resumeAfterBreak(now: Date = Date()) { breakAnsweredAt = now }
+
+    func restartCycle(now: Date = Date()) {
+        cycleStartedAt = now
+        breakAnsweredAt = now
+    }
+
+    /// Makes this the one active program. Turning one on starts a fresh cycle.
+    func activate(in context: ModelContext, now: Date = Date()) {
+        let all = (try? context.fetch(FetchDescriptor<Program>())) ?? []
+        for p in all where p !== self && p.isActive { p.isActive = false }
+        if !isActive {
+            isActive = true
+            cycleStartedAt = now
+            breakAnsweredAt = nil
+        }
+    }
+}
+
+// MARK: - Editing
+
+public extension Program {
+    /// A new program with an empty first version.
+    static func make(named name: String, in context: ModelContext) -> Program {
+        let p = Program(name: name)
+        context.insert(p)
+        let v = ProgramVersion(number: 1)
+        context.insert(v)
+        v.program = p
+        return p
+    }
+
+    /// The version edits go into: the current one while nothing's been logged against it,
+    /// otherwise a copy with the next number.
+    func editableVersion(in context: ModelContext) -> ProgramVersion {
+        let old = currentVersion
+        if let old, (old.workouts ?? []).isEmpty { return old }
+        let next = ProgramVersion(number: (old?.number ?? 0) + 1)
+        context.insert(next)
+        next.program = self
+        for s in old?.orderedSlots ?? [] {
+            guard let r = s.routine else { continue }
+            let copy = ProgramSlot(routine: r, order: s.order)
+            context.insert(copy)
+            copy.version = next
+        }
+        return next
+    }
+
+    /// Adds a workout to the end of the cycle. False when the cycle is already full.
+    @discardableResult
+    func add(_ routine: Routine, in context: ModelContext) -> Bool {
+        guard cycle.count < Self.maxWorkouts else { return false }
+        let v = editableVersion(in: context)
+        let slot = ProgramSlot(routine: routine, order: (v.orderedSlots.last?.order ?? -1) + 1)
+        context.insert(slot)
+        slot.version = v
+        return true
+    }
+
+    /// Moves slots with the same meaning as SwiftUI's `onMove`, with offsets into `cycle`.
+    func move(fromOffsets offsets: IndexSet, toOffset destination: Int, in context: ModelContext) {
+        let v = editableVersion(in: context)
+        var list = v.orderedSlots.filter { $0.routine != nil }
+        let moving = offsets.sorted().map { list[$0] }
+        let before = offsets.filter { $0 < destination }.count
+        for i in offsets.sorted(by: >) { list.remove(at: i) }
+        list.insert(contentsOf: moving, at: min(destination - before, list.count))
+        for (i, s) in list.enumerated() { s.order = i }
+    }
+
+    /// Removes the slot at `index` in `cycle`.
+    func remove(at index: Int, in context: ModelContext) {
+        let v = editableVersion(in: context)
+        let list = v.orderedSlots.filter { $0.routine != nil }
+        guard list.indices.contains(index) else { return }
+        let gone = list[index]
+        gone.version = nil
+        context.delete(gone)
+        for (i, s) in list.filter({ $0 !== gone }).enumerated() { s.order = i }
+    }
+}
+
+// MARK: - Hints
+
+public extension Routine {
+    /// Muscle groups this routine trains first, without "Other".
+    var muscles: Set<String> {
+        Set(orderedItems.compactMap { $0.exercise?.primaryMuscle }.filter { $0 != "Other" })
+    }
+
+    /// A soft hint when this routine hits a muscle trained in the last two days, such as
+    /// "Quads trained yesterday". It never blocks anything.
+    func overlapHint(recent workouts: [Workout], now: Date = Date()) -> String? {
+        let mine = muscles
+        guard !mine.isEmpty else { return nil }
+        let cal = Calendar.current
+        var lastDay: [String: Int] = [:]
+        for w in workouts {
+            guard let end = w.endedAt else { continue }
+            let days = cal.dateComponents([.day], from: cal.startOfDay(for: end), to: cal.startOfDay(for: now)).day ?? 99
+            guard (0...2).contains(days) else { continue }
+            for we in w.ordered where we.completedSetCount > 0 {
+                guard let m = we.exercise?.primaryMuscle, mine.contains(m) else { continue }
+                lastDay[m] = min(lastDay[m] ?? days, days)
+            }
+        }
+        guard let nearest = lastDay.values.min() else { return nil }
+        let names = Muscles.all.filter { lastDay[$0] == nearest }
+        let list = names.count > 2 ? "\(names[0]), \(names[1]) and \(names.count - 2) more"
+            : names.joined(separator: " and ")
+        let when = nearest == 0 ? "today" : nearest == 1 ? "yesterday" : "\(nearest) days ago"
+        return "\(list) trained \(when)"
+    }
+}
+
+public extension Workout {
+    /// Sets logged against sets planned, to preselect "count it" when ending early.
+    var loggedShare: Double {
+        let all = ordered.flatMap(\.orderedSets).filter(\.isSetMarker)
+        guard !all.isEmpty else { return 0 }
+        return Double(all.filter(\.isCompleted).count) / Double(all.count)
+    }
+}

@@ -65,6 +65,9 @@ final class WorkoutSession {
     var picking = false
     /// Set when exercises are added, so the log scrolls to them.
     var reveal: PersistentIdentifier?
+    /// The summary's "count toward the program / keep pending" choice. Nil: decided by how much
+    /// was logged (see `countsForProgram`).
+    var programChoice: Bool?
 
     @ObservationIgnored let context: ModelContext
     @ObservationIgnored private var restTask: Task<Void, Never>?
@@ -89,9 +92,19 @@ final class WorkoutSession {
         begin(Workout(name: Self.defaultName()))
     }
 
-    func start(routine: Routine) {
+    /// Starts `routine`. From a program slot, the workout counts for that slot; from anywhere
+    /// else it counts only when the routine is the program's next up (#43, decision 1).
+    func start(routine: Routine, slot: ProgramSlot? = nil) {
         let w = Workout(name: routine.name, routine: routine)
         context.insert(w)
+        if let program = Program.active(in: context) {
+            let next = program.nextUp
+            if let target = slot ?? (next?.routine === routine ? next : nil),
+               target.routine === routine, target.version === program.currentVersion {
+                w.programVersion = target.version
+                w.programSlot = target.order
+            }
+        }
         for item in routine.orderedItems {
             guard let ex = item.exercise else { continue }
             let we = WorkoutExercise(exercise: ex, order: item.order)
@@ -115,6 +128,7 @@ final class WorkoutSession {
         pane = current.map { .preSet($0) } ?? .idle
         pin = nil
         contextExpanded = false
+        programChoice = nil
         requestNotificationPermission()
     }
 
@@ -136,15 +150,23 @@ final class WorkoutSession {
         }
     }
 
+    /// Whether the workout ticks off its program slot: the summary's choice, else yes once at
+    /// least half the planned sets are logged (#43, decision 4).
+    var countsForProgram: Bool {
+        programChoice ?? ((workout?.loggedShare ?? 0) >= 0.5)
+    }
+
     /// Saves the workout: unticked sets and exercises with nothing logged are dropped.
     func save() {
         Feedback.success()
         guard let w = workout else { return }
+        if w.programVersion != nil { w.countsForProgram = countsForProgram }
         for we in w.ordered {
             for s in we.orderedSets where !s.isCompleted { context.delete(s) }
             if we.completedSets.isEmpty { context.delete(we) }
         }
         w.endedAt = Date()
+        w.programVersion?.program?.workoutSaved(w)
         try? context.save()
         PhoneSync.shared.saveToHealthIfNoWatch(start: w.startedAt, end: w.endedAt ?? Date())
         reset()
@@ -165,6 +187,7 @@ final class WorkoutSession {
         pin = nil
         prBanner = nil
         contextExpanded = false
+        programChoice = nil
     }
 
     private func resumeIfNeeded() {

@@ -71,6 +71,49 @@ enum DemoData {
         let args = ProcessInfo.processInfo.arguments
         let shot = args.firstIndex(of: "-shot").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
         if shot == "home" { return }
+        if shot == "program" || shot == "programEdit" || shot == "early" {
+            // A push/pull/legs cycle with Push and Legs done, Legs yesterday.
+            func make(_ name: String, _ lifts: [String]) -> Routine {
+                let r = Routine(name: name)
+                context.insert(r)
+                for l in lifts { r.insert(ex(l), in: context) }
+                return r
+            }
+            let pull = make("Pull A", ["Barbell Row", "Lat Pulldown", "Barbell Curl"])
+            let legs = make("Legs A", ["Squat", "Romanian Deadlift", "Leg Extension", "Calf Raise"])
+            let upper = make("Upper Pump", ["Incline Dumbbell Press", "Seated Cable Row", "Leg Press"])
+            let p = Program.make(named: "PPL + Upper", in: context)
+            for r in [routine, pull, legs, upper] { p.add(r, in: context) }
+            p.activate(in: context, now: Calendar.current.date(byAdding: .day, value: -4, to: Date())!)
+            for (r, slot, daysAgo) in [(routine, 0, 3), (legs, 2, 1)] {
+                let w = Workout(name: r.name, routine: r)
+                w.startedAt = Calendar.current.date(byAdding: .day, value: -daysAgo, to: Date())!
+                w.endedAt = w.startedAt.addingTimeInterval(50 * 60)
+                w.programVersion = p.currentVersion
+                w.programSlot = p.cycle[slot].order
+                w.countsForProgram = true
+                context.insert(w)
+                for (i, item) in r.orderedItems.enumerated() {
+                    let we = WorkoutExercise(exercise: item.exercise!, order: i)
+                    we.workout = w
+                    context.insert(we)
+                    for k in 0..<3 {
+                        let set = SetEntry(index: k, weight: 135, reps: 8)
+                        set.completedAt = w.startedAt.addingTimeInterval(Double(i * 600 + k * 180))
+                        set.workoutExercise = we
+                        context.insert(set)
+                    }
+                }
+            }
+            try? context.save()
+            if shot == "early", let slot = p.nextUp, let r = slot.routine {
+                session.start(routine: r, slot: slot)
+                for s in (session.workout?.ordered.first?.orderedSets ?? []).prefix(3) { s.weight = 135; session.tick(s) }
+                session.skipRest()
+                session.finish()
+            }
+            return
+        }
         if shot == "carry" || shot == "bells" || shot == "kb" || shot == "uni" {
             // Last week's bell and carry work, then a session that starts with them.
             let names = ["Farmer's Carry", "Dumbbell Row", "Goblet Squat", "Bulgarian Split Squat"]
