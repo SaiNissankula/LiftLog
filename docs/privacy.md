@@ -10,6 +10,8 @@ LiftLog has no app accounts, ads, analytics, tracking or developer-operated serv
 
 **Import, export and sharing.** LiftLog reads Strong and Hevy CSV files on your device. Exports are shared with the destination you choose. When you send a program in Messages, the recipients can see its contents, including program and exercise names and set targets. LiftLog makes local copies of program summaries available to its Messages extension. Recipients can retain copies of anything you share.
 
+**App Clip and share links.** A shared routine link carries the routine itself (names and set targets) inside the link. Opening it without LiftLog installed starts the LiftLog App Clip, which keeps the workout on your device. When you install LiftLog, the app imports that routine and workout from storage the two share on your device, then deletes the copy; iOS also removes App Clip data after a period of non-use. If a link opens in a web browser instead, the page is served by GitHub Pages, which receives the request, including the routine in the link.
+
 **Retention and deletion.** LiftLog keeps records in its local store and, when enabled, in your private iCloud database. You can delete workout records in History and manage LiftLog’s iCloud storage in your Apple Account settings. Use the Health app to remove workouts previously saved there. Exports and messages are copies you manage separately.
 
 **Notifications.** Rest-timer alerts are scheduled on your device.
