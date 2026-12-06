@@ -136,6 +136,10 @@ struct LogPane: View {
                 }
                 .scrollDismissesKeyboard(.interactively)
                 .animation(.snappy(duration: 0.2), value: workout.ordered.count)
+                // Open on the exercise Tick points at, not the top of the log (F16).
+                .onAppear {
+                    if let id = session.current?.persistentModelID { proxy.scrollTo(id, anchor: .top) }
+                }
                 .onChange(of: session.current?.persistentModelID) { _, id in
                     guard let id else { return }
                     withAnimation(.snappy(duration: 0.22)) { proxy.scrollTo(id, anchor: .top) }
@@ -179,16 +183,18 @@ struct BottomBar: View {
     var body: some View {
         HStack(spacing: 10) {
             if let set = session.tickTarget, let we = set.workoutExercise {
+                // Off screen, the button only brings the set into view; it never logs blind (F16).
+                let inView = session.tickTargetInView
                 Button {
-                    session.tick(set)
+                    session.tickButtonPress()
                 } label: {
                     HStack(spacing: 8) {
-                        Image(systemName: "checkmark")
+                        Image(systemName: inView ? "checkmark" : "arrow.up.and.down.text.horizontal")
                             .font(.title3.weight(.bold))
                         VStack(alignment: .leading, spacing: 0) {
-                            Text("Tick \(setName(set, we))")
+                            Text("\(inView ? "Tick" : "Go to") \(setName(set, we))")
                                 .font(.subheadline.weight(.bold))
-                            Text("\(set.label) · \(we.name)")
+                            Text(inView ? "\(set.label) · \(we.name)" : we.name)
                                 .font(.caption)
                                 .lineLimit(1)
                         }
@@ -263,6 +269,7 @@ struct ExerciseCard: View {
             Button {
                 Feedback.tap()
                 session.addSet(to: we)
+                session.editing(we)
             } label: {
                 Label("Add set", systemImage: "plus")
                     .font(.subheadline)
@@ -281,12 +288,22 @@ struct ExerciseCard: View {
 
     private var menu: some View {
         Menu {
-            Button("Add warmup sets", systemImage: "flame") { session.addWarmups(to: we) }
+            Button("Add warmup sets", systemImage: "flame") {
+                session.addWarmups(to: we)
+                session.editing(we)
+            }
             Menu("Rest time", systemImage: "timer") {
-                ForEach([60, 90, 120, 150, 180, 240, 300], id: \.self) { s in
-                    Button("\(s / 60):\(String(format: "%02d", s % 60))") {
-                        we.restSeconds = s
-                        we.exercise?.defaultRestSeconds = s
+                // This workout only (#87). The default changes only from "Make … the default".
+                Section("This workout") {
+                    ForEach([60, 90, 120, 150, 180, 240, 300], id: \.self) { s in
+                        Button { session.setRest(s, for: we) } label: {
+                            if we.restSeconds == s { Label(clock(s), systemImage: "checkmark") } else { Text(clock(s)) }
+                        }
+                    }
+                }
+                if let ex = we.exercise, ex.defaultRestSeconds != we.restSeconds {
+                    Button("Make \(clock(we.restSeconds)) the default", systemImage: "pin") {
+                        session.setRest(we.restSeconds, for: we, makeDefault: true)
                     }
                 }
             }
@@ -301,6 +318,8 @@ struct ExerciseCard: View {
                 .padding(.leading, 4)
         }
     }
+
+    private func clock(_ s: Int) -> String { "\(s / 60):\(String(format: "%02d", s % 60))" }
 }
 
 /// Column widths shared by the header and the rows.
@@ -372,6 +391,9 @@ struct SetRow: View {
         .padding(.bottom, set.side == .left ? 0 : set.side == .right ? 6 : 3)
         .background(set.isCompleted ? Color.liftGreen.opacity(0.18) : .clear, in: .rect(cornerRadius: 8))
         .animation(.snappy(duration: 0.25), value: set.isCompleted)
+        // The bottom Tick button logs only a set that is on screen (F16).
+        .onScrollVisibilityChange(threshold: 0.6) { session.setRow(set, isVisible: $0) }
+        .onDisappear { session.setRow(set, isVisible: false) }
         .overlay(alignment: .topLeading) {
             if !(set.records ?? []).isEmpty {
                 Image(systemName: "trophy.fill")
@@ -389,6 +411,7 @@ struct SetRow: View {
             ForEach(SetKind.allCases) { k in
                 Button(k.label) {
                     Feedback.select()
+                    focused()
                     set.kind = k
                     we.partner(of: set)?.kind = k
                 }
@@ -436,6 +459,7 @@ struct SetRow: View {
         Button {
             if let p = previous {
                 Feedback.select()
+                focused()
                 set.weight = p.weight
                 set.reps = p.reps
                 set.distance = p.distance
@@ -460,9 +484,9 @@ struct SetRow: View {
 
     private var rpeMenu: some View {
         Menu {
-            Button("None") { Feedback.select(); set.rpe = nil }
+            Button("None") { Feedback.select(); focused(); set.rpe = nil }
             ForEach(RPE.values.reversed(), id: \.self) { v in
-                Button(RPE.format(v)) { Feedback.select(); set.rpe = v }
+                Button(RPE.format(v)) { Feedback.select(); focused(); set.rpe = v }
             }
         } label: {
             Text(set.rpe.map(RPE.format) ?? "–")
