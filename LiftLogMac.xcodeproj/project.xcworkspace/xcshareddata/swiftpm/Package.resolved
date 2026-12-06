@@ -1,0 +1,15 @@
+{
+  "originHash" : "43e6a20f637e33f86318742e958799627bdbffe013ef7cb4df8cd8f90fce2b8d",
+  "pins" : [
+    {
+      "identity" : "liftlog",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/SaiNissankula/LiftLog",
+      "state" : {
+        "branch" : "liftlogkit",
+        "revision" : "c2a8dbc9ac143a05b4089968f447f46e00fa8029"
+      }
+    }
+  ],
+  "version" : 3
+}
