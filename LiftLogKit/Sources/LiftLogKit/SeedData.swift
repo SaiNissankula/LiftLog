@@ -61,7 +61,7 @@ public enum SeedData {
     /// Library additions after v1, applied once to existing installs too.
     public static func upgrade(_ context: ModelContext) {
         let version = UserDefaults.standard.integer(forKey: "seedVersion")
-        guard version < 3 else { return }
+        guard version < 4 else { return }
         let library = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []
         func named(_ n: String) -> Exercise? { library.first { $0.name.lowercased() == n.lowercased() && !$0.isCustom } }
 
@@ -93,7 +93,24 @@ public enum SeedData {
                          "Kettlebell Suitcase Carry", "Turkish Get Up", "Kettlebell Clean and Press"]
             for e in all where !e.isCustom && sided.contains(e.name) { e.unilateral = true }
         }
+        // v4: one muscle list everywhere. Custom exercises left as "Other" (or tagged with a name
+        // from an older Mac build) get a group from their name when it says one.
+        if version < 4 { retagMuscles(context) }
         try? context.save()
-        UserDefaults.standard.set(3, forKey: "seedVersion")
+        UserDefaults.standard.set(4, forKey: "seedVersion")
+    }
+
+    /// Puts every exercise's muscles on `Muscles.all`, and fills "Other" from the name where it can.
+    public static func retagMuscles(_ context: ModelContext) {
+        for e in (try? context.fetch(FetchDescriptor<Exercise>())) ?? [] {
+            var primary = e.primaryMuscles.map(Muscles.normalized)
+            if primary.isEmpty || primary == ["Other"] {
+                let g = Muscles.guess(e.name)
+                if g != "Other" { primary = [g] } else if primary.isEmpty { primary = ["Other"] }
+            }
+            if primary != e.primaryMuscles { e.primaryMuscles = primary }
+            let secondary = e.secondaryMuscles.map(Muscles.normalized).filter { $0 != "Other" }
+            if secondary != e.secondaryMuscles { e.secondaryMuscles = secondary }
+        }
     }
 }
