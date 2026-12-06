@@ -9,6 +9,8 @@ import SwiftData
 /// can't leave it out of step.
 @Model
 public final class Program {
+    /// A stable id that survives sync, for matching records across devices.
+    public var uid: String = UUID().uuidString
     public var name: String = ""
     public var createdAt: Date = Date()
     public var isActive: Bool = false
@@ -41,6 +43,8 @@ public final class Program {
 /// new version, so past workouts keep the version they ran.
 @Model
 public final class ProgramVersion {
+    /// A stable id that survives sync, for matching records across devices.
+    public var uid: String = UUID().uuidString
     public var program: Program?
     public var number: Int = 1
     public var createdAt: Date = Date()
@@ -60,6 +64,8 @@ public final class ProgramVersion {
 /// One workout in the cycle. The same routine can fill more than one slot.
 @Model
 public final class ProgramSlot {
+    /// A stable id that survives sync, for matching records across devices.
+    public var uid: String = UUID().uuidString
     public var version: ProgramVersion?
     public var routine: Routine?
     public var order: Int = 0

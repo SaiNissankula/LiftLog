@@ -7,6 +7,7 @@ struct LiftLogApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     private let container: ModelContainer
     @State private var session: WorkoutSession
+    private let syncObserver: NSObjectProtocol
 
     init() {
         do {
@@ -15,6 +16,9 @@ struct LiftLogApp: App {
             fatalError("Could not open the LiftLog store: \(error)")
         }
         SeedData.seedIfNeeded(container.mainContext)
+        // IDs, merged library copies, history snapshots and one weight unit (#65, #66, #72).
+        StoreMaintenance.run(container.mainContext)
+        syncObserver = StoreMaintenance.runAfterSyncs(container)
         Feedback.prepare()
         let session = WorkoutSession(context: container.mainContext)
         #if DEBUG

@@ -432,31 +432,6 @@ enum Importer {
     }
 }
 
-/// Personal records rebuilt from history: one per kind per workout, whenever that workout beat
-/// everything before it. Used after an import, when history arrives out of order.
-@MainActor
-enum Records {
-    static func rebuild(_ ex: Exercise, context: ModelContext) {
-        for r in ex.records ?? [] { context.delete(r) }
-        let sessions = (ex.workoutExercises ?? [])
-            .filter { $0.workout?.endedAt != nil }
-            .sorted { ($0.workout?.startedAt ?? .distantPast) < ($1.workout?.startedAt ?? .distantPast) }
-        var best: [PRKind: Double] = [:]
-        for we in sessions {
-            let sets = we.completedSets.filter { $0.kind.counts && $0.hasAmount }
-            let kinds: [PRKind] = ex.tracking == .distance ? [.weight, .distance] : [.e1RM, .weight]
-            for kind in kinds {
-                let value: (SetEntry) -> Double = { $0.value(for: kind) }
-                guard let top = sets.max(by: { value($0) < value($1) }) else { continue }
-                if value(top) > 0, value(top) > (best[kind] ?? 0) + 0.001 {
-                    best[kind] = value(top)
-                    context.insert(PersonalRecord(exercise: ex, set: top, kind: kind, value: value(top)))
-                }
-            }
-        }
-    }
-}
-
 // MARK: - Export
 
 @MainActor

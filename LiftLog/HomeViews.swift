@@ -476,6 +476,7 @@ struct WorkoutDetail: View {
 // MARK: - Settings
 
 struct SettingsView: View {
+    @Environment(\.modelContext) private var context
     @AppStorage("unit") private var unit: WeightUnit = .lb
     @AppStorage("sounds") private var sounds = true
     @AppStorage("haptics") private var haptics = true
@@ -504,12 +505,16 @@ struct SettingsView: View {
     private var unitsForm: some View {
             Form {
                 Section {
-                    Picker("Units", selection: $unit) {
+                    // Converts what's logged and tells your other devices (#65).
+                    Picker("Units", selection: Binding(get: { unit }, set: { new in
+                        UnitSync.choose(new, in: context)
+                        try? context.save()
+                    })) {
                         ForEach(WeightUnit.allCases) { Text($0.rawValue).tag($0) }
                     }
                     .pickerStyle(.segmented)
                 } footer: {
-                    Text("Switching units relabels numbers; it does not convert logged weights.")
+                    Text("Switching converts everything you've logged, on all your devices.")
                 }
                 Section {
                     Toggle("Sounds", isOn: $sounds)

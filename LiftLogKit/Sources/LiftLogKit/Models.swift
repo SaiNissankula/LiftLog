@@ -52,6 +52,8 @@ public nonisolated enum PRKind: String, Codable, Sendable {
 
 @Model
 public final class Exercise {
+    /// A stable id that survives sync, for matching records across devices.
+    public var uid: String = UUID().uuidString
     public var name: String = ""
     public var equipmentRaw: String = Equipment.barbell.rawValue
     public var primaryMuscles: [String] = []
@@ -76,12 +78,18 @@ public final class Exercise {
     public var cues: String = ""
     public var isCustom: Bool = false
     public var createdAt: Date = Date()
+    /// Built-ins only: a stable key such as "bench-press", so two devices that each seeded the
+    /// library can be merged into one (#66).
+    public var seedKey: String?
+    /// The unit `barWeight` and `stackStep` are in. Nil means lb (everything before #65).
+    public var unitRaw: String?
 
-    @Relationship(deleteRule: .cascade, inverse: \WorkoutExercise.exercise)
+    // Deleting an exercise from the library never erases logged history (#66).
+    @Relationship(deleteRule: .nullify, inverse: \WorkoutExercise.exercise)
     public var workoutExercises: [WorkoutExercise]? = []
     @Relationship(deleteRule: .cascade, inverse: \RoutineExercise.exercise)
     public var routineItems: [RoutineExercise]? = []
-    @Relationship(deleteRule: .cascade, inverse: \PersonalRecord.exercise)
+    @Relationship(deleteRule: .nullify, inverse: \PersonalRecord.exercise)
     public var records: [PersonalRecord]? = []
 
     public init(name: String, equipment: Equipment, primary: [String], secondary: [String] = [],
@@ -99,6 +107,7 @@ public final class Exercise {
         self.barWeight = barWeight
         self.defaultRestSeconds = rest
         self.isCustom = isCustom
+        self.unitRaw = Units.current.rawValue
     }
 
     public var equipment: Equipment {
@@ -143,6 +152,8 @@ public final class Exercise {
 
 @Model
 public final class Routine {
+    /// A stable id that survives sync, for matching records across devices.
+    public var uid: String = UUID().uuidString
     public var name: String = ""
     public var createdAt: Date = Date()
     public var notes: String = ""
@@ -164,6 +175,8 @@ public final class Routine {
 
 @Model
 public final class RoutineExercise {
+    /// A stable id that survives sync, for matching records across devices.
+    public var uid: String = UUID().uuidString
     public var routine: Routine?
     public var exercise: Exercise?
     public var order: Int = 0
@@ -186,6 +199,8 @@ public final class RoutineExercise {
 
 @Model
 public final class Workout {
+    /// A stable id that survives sync, for matching records across devices.
+    public var uid: String = UUID().uuidString
     public var name: String = "Workout"
     public var startedAt: Date = Date()
     public var endedAt: Date?
@@ -197,6 +212,8 @@ public final class Workout {
     public var programSlot: Int = -1
     /// Ticked off its slot. False for a workout ended early and kept pending.
     public var countsForProgram: Bool = false
+    /// The unit this workout's weights and distances are in. Nil means lb (everything before #65).
+    public var unitRaw: String?
     @Relationship(deleteRule: .cascade, inverse: \WorkoutExercise.workout)
     public var exercises: [WorkoutExercise]? = []
 
@@ -204,6 +221,7 @@ public final class Workout {
         self.name = name
         self.routine = routine
         self.startedAt = Date()
+        self.unitRaw = Units.current.rawValue
     }
 
     public var ordered: [WorkoutExercise] { (exercises ?? []).sorted { $0.order < $1.order } }
@@ -221,6 +239,8 @@ public final class Workout {
 
 @Model
 public final class WorkoutExercise {
+    /// A stable id that survives sync, for matching records across devices.
+    public var uid: String = UUID().uuidString
     public var workout: Workout?
     public var exercise: Exercise?
     public var order: Int = 0
@@ -230,6 +250,11 @@ public final class WorkoutExercise {
     public var repHigh: Int?
     public var targetRPE: Double?
     public var notes: String = ""
+    /// What the exercise was when this was logged, so editing the exercise later doesn't rewrite
+    /// history (#72). Empty, 0 and nil mean "not recorded" (rows from before), read live instead.
+    public var exerciseName: String = ""
+    public var bellsAtLog: Int = 0
+    public var trackingAtLog: String?
     @Relationship(deleteRule: .cascade, inverse: \SetEntry.workoutExercise)
     public var sets: [SetEntry]? = []
 
@@ -237,9 +262,34 @@ public final class WorkoutExercise {
         self.exercise = exercise
         self.order = order
         self.restSeconds = exercise.defaultRestSeconds
+        snapshotExercise()
     }
 
-    public var name: String { exercise?.name ?? "Exercise" }
+    /// Copies the exercise's name, bell count and tracking. Done when it's added and again when
+    /// the workout is saved; after that, history reads these.
+    public func snapshotExercise() {
+        guard let e = exercise else { return }
+        exerciseName = e.name
+        bellsAtLog = e.bells
+        trackingAtLog = e.trackingRaw
+    }
+
+    /// A finished workout reads its snapshot; one in progress follows the live exercise.
+    private var frozen: Bool { workout?.endedAt != nil || exercise == nil }
+
+    public var name: String {
+        if frozen, !exerciseName.isEmpty { return exerciseName }
+        return exercise?.name ?? (exerciseName.isEmpty ? "Exercise" : exerciseName)
+    }
+    /// How many of the logged weight were lifted at once (2 for a dumbbell pair).
+    public var bells: Int {
+        if frozen, bellsAtLog > 0 { return bellsAtLog }
+        return exercise?.bells ?? max(bellsAtLog, 1)
+    }
+    public var tracking: Tracking {
+        if frozen, let t = trackingAtLog.flatMap(Tracking.init(rawValue:)) { return t }
+        return exercise?.tracking ?? trackingAtLog.flatMap(Tracking.init(rawValue:)) ?? .reps
+    }
     public var orderedSets: [SetEntry] { (sets ?? []).sorted { $0.index < $1.index } }
     public var completedSets: [SetEntry] { orderedSets.filter(\.isCompleted) }
     /// Sets as a lifter counts them: a left + right pair is one set, counted when the right is ticked.
@@ -258,7 +308,7 @@ public final class WorkoutExercise {
     public var isDone: Bool { !orderedSets.isEmpty && orderedSets.allSatisfy(\.isCompleted) }
 
     public var targetLabel: String? {
-        guard exercise?.tracking != .distance, let lo = repLow, let hi = repHigh else { return nil }
+        guard tracking != .distance, let lo = repLow, let hi = repHigh else { return nil }
         var s = lo == hi ? "\(lo) reps" : "\(lo)–\(hi) reps"
         if let r = targetRPE { s += " @ \(RPE.format(r))" }
         return s
@@ -280,6 +330,8 @@ public final class WorkoutExercise {
 
 @Model
 public final class SetEntry {
+    /// A stable id that survives sync, for matching records across devices.
+    public var uid: String = UUID().uuidString
     public var workoutExercise: WorkoutExercise?
     public var index: Int = 0
     public var kindRaw: String = SetKind.working.rawValue
@@ -318,13 +370,13 @@ public final class SetEntry {
     public var isSetMarker: Bool { side != .left }
     /// " · left" for unilateral rows.
     public var sideSuffix: String { side.map { " · \($0.word)" } ?? "" }
-    public var isDistance: Bool { workoutExercise?.exercise?.tracking == .distance }
+    public var isDistance: Bool { workoutExercise?.tracking == .distance }
     /// Distance sets have no rep max.
     public var e1RM: Double { isDistance ? 0 : Lift.e1RM(weight: weight, reps: reps, rpe: rpe) }
     /// Weight × reps (× both bells for a pair). Carries and warmups don't count.
     public var volume: Double {
         guard kind.counts, !isDistance else { return 0 }
-        return weight * Double(reps) * Double(workoutExercise?.exercise?.bells ?? 1)
+        return weight * Double(reps) * Double(workoutExercise?.bells ?? 1)
     }
     /// "225 × 5", or "70 × 40 yd" for a carry.
     public var label: String {
@@ -355,6 +407,8 @@ public final class SetEntry {
 
 @Model
 public final class PersonalRecord {
+    /// A stable id that survives sync, for matching records across devices.
+    public var uid: String = UUID().uuidString
     public var exercise: Exercise?
     public var setEntry: SetEntry?
     public var kindRaw: String = PRKind.e1RM.rawValue
@@ -362,6 +416,8 @@ public final class PersonalRecord {
     public var weight: Double = 0
     public var reps: Int = 0
     public var achievedAt: Date = Date()
+    /// The unit `value` and `weight` are in. Nil means lb (everything before #65).
+    public var unitRaw: String?
 
     public init(exercise: Exercise, set: SetEntry, kind: PRKind, value: Double) {
         self.exercise = exercise
@@ -371,6 +427,7 @@ public final class PersonalRecord {
         self.weight = set.weight
         self.reps = set.reps
         self.achievedAt = set.completedAt ?? Date()
+        self.unitRaw = set.workoutExercise?.workout?.unitRaw ?? Units.current.rawValue
     }
 
     public var kind: PRKind { PRKind(rawValue: kindRaw) ?? .e1RM }

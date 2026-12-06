@@ -50,8 +50,10 @@ public enum SeedData {
             ("Plank", .bodyweight, ["Abs"], [], false, 60),
         ]
         for (name, eq, primary, secondary, usesBar, rest) in list {
-            context.insert(Exercise(name: name, equipment: eq, primary: primary, secondary: secondary,
-                                    barWeight: usesBar ? bar : 0, rest: rest))
+            let e = Exercise(name: name, equipment: eq, primary: primary, secondary: secondary,
+                             barWeight: usesBar ? bar : 0, rest: rest)
+            e.seedKey = key(name)
+            context.insert(e)
         }
         try? context.save()
         UserDefaults.standard.set(0, forKey: "seedVersion")
@@ -82,8 +84,10 @@ public enum SeedData {
             ("Kettlebell Suitcase Carry", .kettlebell, ["Abs"], ["Forearms"], 90, true, .distance),
         ]
         for (name, eq, primary, secondary, rest, single, tracking) in added where version < 2 && named(name) == nil {
-            context.insert(Exercise(name: name, equipment: eq, primary: primary, secondary: secondary,
-                                    rest: rest, singleBell: single, tracking: tracking))
+            let e = Exercise(name: name, equipment: eq, primary: primary, secondary: secondary,
+                             rest: rest, singleBell: single, tracking: tracking)
+            e.seedKey = key(name)
+            context.insert(e)
         }
         // v3: one side at a time, logged as left + right.
         if version < 3 {
@@ -98,6 +102,19 @@ public enum SeedData {
         if version < 4 { retagMuscles(context) }
         try? context.save()
         UserDefaults.standard.set(4, forKey: "seedVersion")
+    }
+
+    /// The stable key for a built-in exercise: "Farmer's Carry" → "farmers-carry".
+    public static func key(_ name: String) -> String {
+        name.lowercased().replacingOccurrences(of: "'", with: "")
+            .components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty }
+            .joined(separator: "-")
+    }
+
+    /// Built-ins from before `seedKey` get one from their name (#66).
+    public static func assignSeedKeys(_ context: ModelContext) {
+        let d = FetchDescriptor<Exercise>(predicate: #Predicate { $0.seedKey == nil && !$0.isCustom })
+        for e in (try? context.fetch(d)) ?? [] { e.seedKey = key(e.name) }
     }
 
     /// Puts every exercise's muscles on `Muscles.all`, and fills "Other" from the name where it can.
