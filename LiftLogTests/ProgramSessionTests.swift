@@ -91,4 +91,37 @@ struct ProgramSessionTests {
         session.save()
         #expect(session.upNextRoutine() === lower)
     }
+
+    @Test func theWatchShowsNextUpWithTheProgram() throws {
+        let (ctx, session, p, upper, _) = try setup()
+        p.addRest(in: ctx)
+        let st = session.watchState
+        #expect(st.upNext == upper.name)
+        #expect(st.programLine == "Upper/Lower · 0 of 3")
+        #expect(st.restNext == false)
+    }
+
+    @Test func restNextStillStartsTheNextWorkout() throws {
+        let ctx = try TestStore.context()
+        let ex = TestStore.exercise("Squat", .barbell, in: ctx, bar: 45)
+        let a = routine("A", ex, in: ctx), b = routine("B", ex, in: ctx)
+        let p = Program.make(named: "AB", in: ctx)
+        p.add(a, in: ctx)
+        p.addRest(in: ctx)
+        p.add(b, in: ctx)
+        p.activate(in: ctx, now: Date().addingTimeInterval(-60))
+        let session = WorkoutSession(context: ctx)
+        session.actionButtonPress()
+        logSets(session, 4)
+        session.save()
+        #expect(p.nextUp?.isRest == true)
+        #expect(session.upNextRoutine() === b)
+        #expect(session.watchState.restNext == true)
+        session.actionButtonPress()
+        #expect(session.workout?.routine === b)
+        logSets(session, 4)
+        session.save()
+        #expect(p.cyclesCompleted == 1, "training through the rest stepped over it and finished the cycle")
+        #expect(p.restsSkipped == 1)
+    }
 }

@@ -86,8 +86,13 @@ public struct CycleState {
     public var rested: Set<Int> = []
     /// Rest slots stepped over because a program workout started while rest was next.
     public var skipped: Set<Int> = []
+    /// When each done slot was done (for a rest, the day it filled in).
+    public var doneAt: [Int: Date] = [:]
     /// Set when every slot is done: the moment the next cycle starts.
     public var completedAt: Date?
+
+    /// The first slot not done.
+    public func next(in count: Int) -> Int? { (0..<count).first { !done.contains($0) } }
 }
 
 public extension Program {
@@ -135,6 +140,7 @@ public extension Program {
                 st.rested.insert(i)
                 empty -= 1
                 lastDay = cal.date(byAdding: .day, value: 1, to: lastDay) ?? day
+                st.doneAt[i] = lastDay
                 finishIfDone(cal.date(byAdding: .day, value: 1, to: lastDay) ?? day)
             }
         }
@@ -147,13 +153,16 @@ public extension Program {
                 while let i = next(), slots[i].isRest {
                     st.done.insert(i)
                     st.skipped.insert(i)
+                    st.doneAt[i] = w.startedAt
                 }
                 if w.programVersion === current, let i = slots.firstIndex(where: { $0.order == w.programSlot }),
                    !st.done.contains(i), !slots[i].isRest, slots[i].routine === w.routine {
                     st.done.insert(i)
+                    st.doneAt[i] = w.endedAt
                 } else if let i = slots.indices.first(where: {
                     !st.done.contains($0) && !slots[$0].isRest && slots[$0].routine === w.routine }) {
                     st.done.insert(i)
+                    st.doneAt[i] = w.endedAt
                 }
                 finishIfDone(w.endedAt!)
             }
@@ -309,6 +318,27 @@ public extension Program {
     }
 }
 
+// MARK: - Plan
+
+public extension Program {
+    /// Working sets the cycle plans for each muscle (the first muscle of each exercise), most first.
+    var plannedSets: [(muscle: String, sets: Int)] {
+        var counts: [String: Int] = [:]
+        for slot in cycle {
+            for item in slot.routine?.orderedItems ?? [] {
+                counts[item.exercise?.primaryMuscle ?? "Other", default: 0] += item.targetSets
+            }
+        }
+        return counts.map { ($0.key, $0.value) }.sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.0 < $1.0 }
+    }
+
+    /// Distinct routines in the cycle, in cycle order.
+    var routines: [Routine] {
+        var seen = Set<PersistentIdentifier>()
+        return cycle.compactMap(\.routine).filter { seen.insert($0.persistentModelID).inserted }
+    }
+}
+
 // MARK: - Hints
 
 public extension Routine {
@@ -343,10 +373,15 @@ public extension Routine {
 }
 
 public extension Workout {
+    /// Sets logged and sets planned, a left-and-right pair counting once.
+    var loggedSets: (logged: Int, planned: Int) {
+        let all = ordered.flatMap(\.orderedSets).filter(\.isSetMarker)
+        return (all.filter(\.isCompleted).count, all.count)
+    }
+
     /// Sets logged against sets planned, to preselect "count it" when ending early.
     var loggedShare: Double {
-        let all = ordered.flatMap(\.orderedSets).filter(\.isSetMarker)
-        guard !all.isEmpty else { return 0 }
-        return Double(all.filter(\.isCompleted).count) / Double(all.count)
+        let (logged, planned) = loggedSets
+        return planned == 0 ? 0 : Double(logged) / Double(planned)
     }
 }

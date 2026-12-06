@@ -106,6 +106,11 @@ extension WorkoutSession {
         var st = WatchState()
         guard let w = workout else {
             st.upNext = upNextRoutine()?.name
+            if let p = Program.active(in: context), !p.cycle.isEmpty {
+                let progress = p.progress
+                st.programLine = "\(p.name.isEmpty ? "Program" : p.name) · \(progress.done) of \(progress.total)"
+                st.restNext = p.nextUp?.isRest ?? false
+            }
             return st
         }
         st.active = true

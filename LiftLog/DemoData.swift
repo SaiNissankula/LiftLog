@@ -72,7 +72,7 @@ enum DemoData {
         let shot = args.firstIndex(of: "-shot").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
         if shot == "home" { return }
         if shot == "program" || shot == "programEdit" || shot == "early" {
-            // A push/pull/legs cycle with Push and Legs done, Legs yesterday.
+            // Push, Pull, Rest, Legs, Upper, Rest with Push and Pull done, Pull yesterday: rest is next.
             func make(_ name: String, _ lifts: [String]) -> Routine {
                 let r = Routine(name: name)
                 context.insert(r)
@@ -83,9 +83,11 @@ enum DemoData {
             let legs = make("Legs A", ["Squat", "Romanian Deadlift", "Leg Extension", "Calf Raise"])
             let upper = make("Upper Pump", ["Incline Dumbbell Press", "Seated Cable Row", "Leg Press"])
             let p = Program.make(named: "PPL + Upper", in: context)
-            for r in [routine, pull, legs, upper] { p.add(r, in: context) }
+            for r in [routine, pull, nil, legs, upper, nil] {
+                if let r { p.add(r, in: context) } else { p.addRest(in: context) }
+            }
             p.activate(in: context, now: Calendar.current.date(byAdding: .day, value: -4, to: Date())!)
-            for (r, slot, daysAgo) in [(routine, 0, 3), (legs, 2, 1)] {
+            for (r, slot, daysAgo) in [(routine, 0, 3), (pull, 1, 1)] {
                 let w = Workout(name: r.name, routine: r)
                 w.startedAt = Calendar.current.date(byAdding: .day, value: -daysAgo, to: Date())!
                 w.endedAt = w.startedAt.addingTimeInterval(50 * 60)
