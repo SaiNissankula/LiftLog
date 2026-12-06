@@ -19,6 +19,7 @@ jobs:
       code: ${{ steps.diff.outputs.code }}
       mobile: ${{ steps.diff.outputs.mobile }}
       mac: ${{ steps.diff.outputs.mac }}
+      mac_release: ${{ steps.diff.outputs.mac_release }}
       ios: ${{ steps.diff.outputs.ios }}
     steps:
       - uses: actions/checkout@v5
@@ -197,3 +198,21 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: bash scripts/ci/upload-testflight.sh
+
+  mac-testflight:
+    needs: [changes, test]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.mac_release == 'true'
+    name: Upload native Mac planner to TestFlight
+    runs-on: xcode-27
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Archive and upload the native planner
+        env:
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: bash scripts/ci/upload-mac-testflight.sh
