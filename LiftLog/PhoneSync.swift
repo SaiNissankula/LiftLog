@@ -103,8 +103,11 @@ final class PhoneSync: NSObject, WCSessionDelegate {
 extension WorkoutSession {
     /// Everything the watch needs, recomputed whenever the workout changes.
     var watchState: WatchState {
-        guard let w = workout else { return WatchState() }
         var st = WatchState()
+        guard let w = workout else {
+            st.upNext = upNextRoutine()?.name
+            return st
+        }
         st.active = true
         st.workoutName = w.name
         st.startedAt = w.startedAt
