@@ -101,7 +101,7 @@
 			mainGroup = B20000000000000000470001;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				B20000000000000000450001 /* XCRemoteSwiftPackageReference "LiftLog" */,
+				B20000000000000000450001 /* XCLocalSwiftPackageReference ".." */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = B20000000000000000470002 /* Products */;
@@ -267,21 +267,17 @@
 		};
 /* End XCConfigurationList section */
 
-/* Begin XCRemoteSwiftPackageReference section */
-		B20000000000000000450001 /* XCRemoteSwiftPackageReference "LiftLog" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/SaiNissankula/LiftLog";
-			requirement = {
-				branch = main;
-				kind = branch;
-			};
+/* Begin XCLocalSwiftPackageReference section */
+		B20000000000000000450001 /* XCLocalSwiftPackageReference ".." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ..;
 		};
-/* End XCRemoteSwiftPackageReference section */
+/* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
 		B20000000000000000460001 /* LiftLogKit */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = B20000000000000000450001 /* XCRemoteSwiftPackageReference "LiftLog" */;
+			package = B20000000000000000450001 /* XCLocalSwiftPackageReference ".." */;
 			productName = LiftLogKit;
 		};
 /* End XCSwiftPackageProductDependency section */
