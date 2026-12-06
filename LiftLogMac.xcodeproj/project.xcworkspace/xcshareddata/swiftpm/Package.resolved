@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/SaiNissankula/LiftLog",
       "state" : {
-        "branch" : "liftlogkit",
-        "revision" : "c2a8dbc9ac143a05b4089968f447f46e00fa8029"
+        "branch" : "main",
+        "revision" : "185fddfe7e892f84f309fb05230f55d4349a121a"
       }
     }
   ],

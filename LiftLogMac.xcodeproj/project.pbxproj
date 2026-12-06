@@ -270,7 +270,7 @@
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/SaiNissankula/LiftLog";
 			requirement = {
-				branch = liftlogkit;
+				branch = main;
 				kind = branch;
 			};
 		};
