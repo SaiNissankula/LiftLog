@@ -45,11 +45,14 @@ security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.ke
 printf '%s\n' "$ASC_PRIVATE_KEY" > "$key"
 unset ASC_PRIVATE_KEY
 auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+version=$(python3 -I scripts/ci/release_version.py)
+echo "Archiving LiftLog $version"
 archive="$RUNNER_TEMP/LiftLog.xcarchive"
 xcodebuild archive -project LiftLog.xcodeproj -scheme LiftLog -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$archive" \
   CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY='Apple Distribution' \
   'PROVISIONING_PROFILE_SPECIFIER=LiftLog CI Store $(PRODUCT_BUNDLE_IDENTIFIER)' \
+  MARKETING_VERSION="$version" \
   CURRENT_PROJECT_VERSION="$((300000000000 + GITHUB_RUN_ID))"
 xcodebuild -exportArchive -archivePath "$archive" -exportPath "$RUNNER_TEMP/LiftLog-export" \
   -exportOptionsPlist scripts/ci/TestFlightExport.plist "${auth[@]}"
