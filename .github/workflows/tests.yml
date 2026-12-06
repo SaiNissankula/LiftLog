@@ -23,7 +23,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # Code: Swift, Xcode project and package files, entitlements, plists,
+      # Code: Swift, Xcode project and package files, entitlements, plists, privacy manifests,
       # asset catalogs, build settings, schemes, CI scripts and workflows.
       # Docs, the roadmap, the wiki and images are not code.
       - name: Compare with the base
@@ -45,7 +45,7 @@ jobs:
              && git cat-file -e "$base^{commit}" 2>/dev/null \
              && files=$(git diff --name-only "$range"); then
             echo "Changed files:"; echo "$files"
-            pattern='\.(swift|pbxproj|entitlements|plist|xcconfig|xcscheme|xcstrings|strings|h|m)$|\.xcodeproj/|\.xcassets/|(^|/)Package\.(swift|resolved)$|^scripts/|^\.github/'
+            pattern='\.(swift|pbxproj|entitlements|plist|xcprivacy|xcconfig|xcscheme|xcstrings|strings|h|m)$|\.xcodeproj/|\.xcassets/|(^|/)Package\.(swift|resolved)$|^scripts/|^\.github/'
             if ! echo "$files" | grep -qE "$pattern"; then code=false; fi
           else
             echo "No usable base to compare with, so treat it as a code change."
