@@ -7,10 +7,7 @@ enum TestStore {
     static func context() throws -> ModelContext {
         UserDefaults.standard.set("lb", forKey: "unit")
         for key in ["restEndsAt", "restStartedAt", "sideRest"] { UserDefaults.standard.removeObject(forKey: key) }
-        let schema = Schema([Exercise.self, Routine.self, RoutineExercise.self, Workout.self,
-                             WorkoutExercise.self, SetEntry.self, PersonalRecord.self])
-        let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
-        let container = try ModelContainer(for: schema, configurations: config)
+        let container = try LiftLogStore.container(cloud: false, inMemory: true)
         containers.append(container) // keep it alive for the test
         return ModelContext(container)
     }

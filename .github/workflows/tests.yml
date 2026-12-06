@@ -40,6 +40,9 @@ jobs:
           xcrun simctl list devices | grep "$UDID"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
 
+      - name: LiftLogKit package tests (macOS)
+        run: swift test 2>&1 | grep -E "^(✔|✘)|error:|Test run" ; exit ${PIPESTATUS[0]}
+
       - name: Test
         run: |
           mkdir -p build

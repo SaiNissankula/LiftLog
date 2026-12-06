@@ -230,14 +230,12 @@ struct RoutineEditor: View {
                     RoutineItemRow(item: item, routine: routine)
                 }
                 .onMove { from, to in
-                    var list = routine.orderedItems
-                    list.move(fromOffsets: from, toOffset: to)
-                    for (i, it) in list.enumerated() { it.order = i }
+                    routine.move(fromOffsets: from, toOffset: to)
                     try? context.save()
                 }
                 .onDelete { idx in
                     let list = routine.orderedItems
-                    for i in idx { context.delete(list[i]) }
+                    for i in idx { routine.remove(list[i], in: context) }
                     try? context.save()
                 }
                 Button { showPicker = true } label: { Label("Add exercises", systemImage: "plus") }
@@ -247,13 +245,7 @@ struct RoutineEditor: View {
         .toolbar { EditButton() }
         .navigationDestination(isPresented: $showPicker) {
             ExercisePicker(onClose: { showPicker = false }) { picked in
-                var order = (routine.orderedItems.last?.order ?? -1) + 1
-                for ex in picked {
-                    let item = RoutineExercise(exercise: ex, order: order)
-                    item.routine = routine
-                    context.insert(item)
-                    order += 1
-                }
+                for ex in picked { routine.insert(ex, in: context) }
                 try? context.save()
             }
             .toolbar(.hidden, for: .navigationBar)
@@ -299,14 +291,7 @@ struct RoutineItemRow: View {
     }
 
     private func toggleSuperset() {
-        let list = routine.orderedItems
-        if let g = item.supersetGroup {
-            for i in list where i.supersetGroup == g { i.supersetGroup = nil }
-        } else if let idx = list.firstIndex(where: { $0 === item }), idx + 1 < list.count {
-            let g = (list.compactMap(\.supersetGroup).max() ?? 0) + 1
-            item.supersetGroup = g
-            list[idx + 1].supersetGroup = g
-        }
+        routine.toggleSuperset(item)
         try? context.save()
     }
 }

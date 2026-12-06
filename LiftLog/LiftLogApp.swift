@@ -9,12 +9,8 @@ struct LiftLogApp: App {
     @State private var session: WorkoutSession
 
     init() {
-        let schema = Schema([Exercise.self, Routine.self, RoutineExercise.self, Workout.self,
-                             WorkoutExercise.self, SetEntry.self, PersonalRecord.self])
-        let config = ModelConfiguration(schema: schema,
-                                        cloudKitDatabase: CloudSync.enabled ? .private(CloudSync.container) : .none)
         do {
-            container = try ModelContainer(for: schema, configurations: config)
+            container = try LiftLogStore.container(cloud: CloudSync.enabled)
         } catch {
             fatalError("Could not open the LiftLog store: \(error)")
         }
@@ -43,7 +39,7 @@ struct LiftLogApp: App {
 /// iCloud sync needs the iCloud capability, which a paid developer account provides. App Store
 /// (Release) builds turn it on; development builds on a free account keep data on the device.
 enum CloudSync {
-    static let container = "iCloud.com.sainissankula.liftlog"
+    static let container = LiftLogStore.cloudContainer
     static var enabled: Bool {
         #if CLOUDKIT
         true
