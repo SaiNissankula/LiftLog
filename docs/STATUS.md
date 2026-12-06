@@ -4,7 +4,7 @@ Last updated December 6, 2026.
 
 ## Summary
 
-**LiftLog is complete as a portfolio piece.** It's a finished exploratory project: it runs on my iPhone and Apple Watch Ultra, the Mac app builds routines and programs, and all three sync through iCloud. A TestFlight build exists. It is not on the App Store and isn't being launched commercially ([why](../README.md#why-im-stopping-here)). The last work was fixing the bugs that could make logged data wrong: Tick logging a set that isn't on screen, and a mid-workout rest change rewriting the exercise default (#87). Nothing else is planned; the open issues and the [roadmap](../ROADMAP.md) are future ideas, not commitments.
+**LiftLog is wrapped up as a portfolio piece, with one final experiment in progress: an App Clip for shared routines (#97).** It's an exploratory project: it runs on my iPhone and Apple Watch Ultra, the Mac app builds routines and programs, and all three sync through iCloud. A TestFlight build exists. It is not on the App Store and isn't being launched commercially ([why](../README.md#why-im-stopping-here)). The last work was fixing the bugs that could make logged data wrong: Tick logging a set that isn't on screen, and a mid-workout rest change rewriting the exercise default (#87). Apart from the App Clip, nothing else is planned; the open issues and the [roadmap](../ROADMAP.md) are future ideas, not commitments.
 
 ## Features
 

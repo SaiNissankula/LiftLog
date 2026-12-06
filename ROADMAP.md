@@ -1,6 +1,6 @@
 # Roadmap
 
-**LiftLog is complete as a portfolio piece.** It's a finished exploratory project with a TestFlight build, and it isn't being launched commercially ([why](README.md#why-im-stopping-here)). This page keeps what shipped and how I prioritized it. Everything after Shipped is **future ideas, not commitments**: the backlog I'd pick up if I came back. Each line links to its GitHub issue, which holds the detail.
+**LiftLog is wrapped up as a portfolio piece, with one final experiment in progress.** It's an exploratory project with a TestFlight build, and it isn't being launched commercially ([why](README.md#why-im-stopping-here)). This page keeps what shipped, how I prioritized it, and the final experiment. Everything under Future ideas is **ideas, not commitments**: the backlog I'd pick up if I came back. Each line links to its GitHub issue, which holds the detail.
 
 ## How I prioritize
 
@@ -24,9 +24,13 @@ Sizes: S, M, L and XL. They're estimates, not commitments.
 - TestFlight upload on every green build of main ([#3](https://github.com/SaiNissankula/LiftLog/issues/3))
 - Apple Watch complications and Action button, the Mac routine builder in the same repo
 
+## Final experiment
+
+**App Clip for shared routines** ([#97](https://github.com/SaiNissankula/LiftLog/issues/97)). A friend taps a routine shared in iMessage and runs just that routine in an App Clip, with no install: rest timers, adding or removing sets, changing weight and reps, and a summary at the end. It works as close as possible to a workout in the full app, minus adding exercises. It's the cheapest test of whether sharing can be a growth loop.
+
 ## Future ideas
 
-If I came back, the next experiment would be distribution, not features: the App Clip for shared programs ([#97](https://github.com/SaiNissankula/LiftLog/issues/97)) and a coach tier ([#98](https://github.com/SaiNissankula/LiftLog/issues/98)), tested with real lifters on TestFlight. The lists below keep the order I'd have worked in.
+If I came back after the App Clip, the next step would still be distribution, not features: a paid coach tier ([#98](https://github.com/SaiNissankula/LiftLog/issues/98)), tested with real lifters on TestFlight. The lists below keep the order I'd have worked in.
 
 ### First
 
