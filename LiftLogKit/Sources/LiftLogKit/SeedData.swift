@@ -55,7 +55,7 @@ public enum SeedData {
             e.seedKey = key(name)
             context.insert(e)
         }
-        try? context.save()
+        context.saveOrReport()
         UserDefaults.standard.set(0, forKey: "seedVersion")
         upgrade(context)
     }
@@ -91,7 +91,7 @@ public enum SeedData {
         }
         // v3: one side at a time, logged as left + right.
         if version < 3 {
-            try? context.save()
+            context.saveOrReport()
             let all = (try? context.fetch(FetchDescriptor<Exercise>())) ?? []
             let sided = ["Bulgarian Split Squat", "Dumbbell Row", "Single-Arm Dumbbell Press", "Suitcase Carry",
                          "Kettlebell Suitcase Carry", "Turkish Get Up", "Kettlebell Clean and Press"]
@@ -100,7 +100,7 @@ public enum SeedData {
         // v4: one muscle list everywhere. Custom exercises left as "Other" (or tagged with a name
         // from an older Mac build) get a group from their name when it says one.
         if version < 4 { retagMuscles(context) }
-        try? context.save()
+        context.saveOrReport()
         UserDefaults.standard.set(4, forKey: "seedVersion")
     }
 

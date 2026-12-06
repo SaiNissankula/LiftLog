@@ -70,7 +70,7 @@ struct LibraryPane: View {
             List(filtered) { ex in
                 LibraryRow(exercise: ex, added: inRoutine.contains(ex.persistentModelID)) {
                     routine.insert(ex, in: context)
-                    try? context.save()
+                    context.saveOrReport()
                 }
                 .draggable(ExerciseDrag.payload(for: ex)) {
                     Label(ex.name, systemImage: "dumbbell.fill")
@@ -187,7 +187,7 @@ private struct NewExerciseSheet: View {
                                       isCustom: true, singleBell: equipment.isHandWeight && singleBell,
                                       tracking: tracking, unilateral: unilateral)
                     context.insert(ex)
-                    try? context.save()
+                    context.saveOrReport()
                     created(ex.name)
                     dismiss()
                 }

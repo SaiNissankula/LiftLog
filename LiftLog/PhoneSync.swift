@@ -7,7 +7,7 @@ final class PhoneSync: NSObject, WCSessionDelegate {
     static let shared = PhoneSync()
 
     /// Runs a command from the watch. Set by the app once the workout session exists.
-    var onCommand: ((WatchCommand) -> Void)?
+    var onCommand: ((WatchEnvelope) -> Void)?
     private var last: WatchState?
     private let health = HKHealthStore()
 
@@ -89,7 +89,8 @@ final class PhoneSync: NSObject, WCSessionDelegate {
     }
 
     nonisolated private func handle(_ dict: [String: Any]) {
-        guard let cmd = WatchCommand.decode(dict) else {
+        // Builds before #67 sent bare commands; treat one as just sent, with no set to check.
+        guard let cmd = WatchEnvelope.decode(dict) ?? WatchCommand.decode(dict).map({ WatchEnvelope($0) }) else {
             // The watch asking for the current state when it opens.
             if dict["hello"] != nil {
                 Task { @MainActor in if let last = self.last { self.push(last) } }
@@ -117,11 +118,13 @@ extension WorkoutSession {
         st.workoutName = w.name
         st.startedAt = w.startedAt
         st.unit = Units.symbol
+        st.weightStep = Units.current.smallestJump
         let all = w.ordered.flatMap(\.orderedSets).filter { $0.kind != .warmup && $0.isSetMarker }
         st.totalSets = all.count
         st.doneSets = all.filter(\.isCompleted).count
         if let s = tickTarget, let we = s.workoutExercise {
             st.hasSet = true
+            st.setUID = s.uid
             st.exercise = we.name
             if let n = we.workingNumber(of: s) {
                 let total = we.orderedSets.filter { $0.kind != .warmup && $0.isSetMarker }.count
@@ -141,6 +144,12 @@ extension WorkoutSession {
         return st
     }
 
+    /// A command from the watch, run only if it's new, recent and still about the set up next.
+    func handle(_ envelope: WatchEnvelope, now: Date = Date()) {
+        guard watchGate.check(envelope, currentSetUID: tickTarget?.uid, now: now) == .run else { return }
+        handle(envelope.command)
+    }
+
     func handle(_ cmd: WatchCommand) {
         switch cmd {
         case .tick:
@@ -155,12 +164,12 @@ extension WorkoutSession {
             if let s = tickTarget {
                 // Carries step 5 yd / 5 m at a time.
                 s.amount = max(0, s.amount + Double(d) * (s.isDistance ? Units.distanceStep : 1))
-                try? context.save()
+                context.saveOrReport()
             }
         case .adjustWeight(let d):
             if let s = tickTarget {
                 s.weight = max(0, s.weight + Double(d) * Units.current.smallestJump)
-                try? context.save()
+                context.saveOrReport()
             }
         }
     }

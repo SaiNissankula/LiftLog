@@ -35,7 +35,7 @@ enum ExerciseDrag {
                 routine.insert(exercise, at: at, in: context)
                 at = at.map { $0 + 1 }
             }
-            try? context.save()
+            context.saveOrReport()
         }
     }
 }
@@ -69,7 +69,7 @@ private struct RoutinePane: View {
                     }
                     .onMove { from, to in
                         routine.move(fromOffsets: from, toOffset: to)
-                        try? context.save()
+                        context.saveOrReport()
                     }
                     .onInsert(of: [.plainText]) { index, providers in
                         ExerciseDrag.insert(providers, into: routine, at: index, context: context)
@@ -98,8 +98,8 @@ private struct RoutinePane: View {
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 16)
-        .onChange(of: routine.name) { try? context.save() }
-        .onChange(of: routine.notes) { try? context.save() }
+        .onChange(of: routine.name) { context.saveOrReport() }
+        .onChange(of: routine.notes) { context.saveOrReport() }
     }
 
     private var summary: String {
@@ -187,11 +187,11 @@ private struct RoutineItemRow: View {
         .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 12))
         .padding(.vertical, position.map { $0.last ? 4 : 0 } ?? 4)
         .padding(.top, position.map { $0.first ? 0 : -2 } ?? 0)
-        .onChange(of: item.targetSets) { try? context.save() }
-        .onChange(of: item.repLow) { try? context.save() }
-        .onChange(of: item.repHigh) { try? context.save() }
-        .onChange(of: item.restSeconds) { try? context.save() }
-        .onChange(of: item.targetRPE) { try? context.save() }
+        .onChange(of: item.targetSets) { context.saveOrReport() }
+        .onChange(of: item.repLow) { context.saveOrReport() }
+        .onChange(of: item.repHigh) { context.saveOrReport() }
+        .onChange(of: item.restSeconds) { context.saveOrReport() }
+        .onChange(of: item.targetRPE) { context.saveOrReport() }
     }
 
     private var supersetRail: some View {
@@ -222,7 +222,7 @@ private struct RoutineItemRow: View {
             Spacer()
             Button {
                 routine.toggleSuperset(item)
-                try? context.save()
+                context.saveOrReport()
             } label: {
                 Image(systemName: "link")
                     .foregroundStyle(item.supersetGroup == nil ? Color.secondary : .orange)
@@ -232,7 +232,7 @@ private struct RoutineItemRow: View {
             .help(item.supersetGroup == nil ? "Superset with the next exercise" : "Take this superset apart")
             Button(role: .destructive) {
                 routine.remove(item, in: context)
-                try? context.save()
+                context.saveOrReport()
             } label: {
                 Image(systemName: "xmark.circle.fill")
             }

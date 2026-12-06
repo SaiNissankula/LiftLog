@@ -403,9 +403,9 @@ enum Importer {
             }
             result.workouts += 1
         }
-        try? context.save()
+        context.saveOrReport()
         for ex in touched { Records.rebuild(ex, context: context) }
-        try? context.save()
+        context.saveOrReport()
         return result
     }
 

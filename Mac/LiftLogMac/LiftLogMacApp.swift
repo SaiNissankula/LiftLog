@@ -6,18 +6,24 @@ import SwiftUI
 struct LiftLogMacApp: App {
     private let container: ModelContainer
     private let syncObserver: NSObjectProtocol
+    /// Set when the store opened without iCloud, or not at all (#68).
+    private let storeProblem: StoreProblem?
 
     init() {
-        do {
-            #if DEBUG
-            // Samples go in a throwaway store, so screenshots never touch real data.
-            let sample = !CloudSync.enabled && CommandLine.arguments.contains("-sample")
-            #else
-            let sample = false
-            #endif
-            container = try LiftLogStore.container(cloud: CloudSync.enabled, inMemory: sample)
-        } catch {
-            fatalError("Could not open the LiftLog store: \(error)")
+        #if DEBUG
+        // Samples go in a throwaway store, so screenshots never touch real data.
+        let sample = !CloudSync.enabled && CommandLine.arguments.contains("-sample")
+        #else
+        let sample = false
+        #endif
+        if sample {
+            // swiftlint:disable:next force_try
+            container = try! LiftLogStore.container(cloud: false, inMemory: true)
+            storeProblem = nil
+        } else {
+            // Never crash on launch: fall back to local-only, then to an empty store.
+            (container, storeProblem) = StoreLoader.open(cloud: CloudSync.enabled)
+            if CloudSync.enabled, storeProblem == nil { SyncMonitor.shared.start() }
         }
         // With iCloud on, the exercise library comes from the phone. Seeding here too would
         // give every exercise twice once both devices sync.
@@ -33,7 +39,10 @@ struct LiftLogMacApp: App {
 
     var body: some Scene {
         WindowGroup("LiftLog") {
-            ContentView()
+            Group {
+                if case .cannotOpen = storeProblem { StoreRecoveryView(problem: storeProblem!) } else { ContentView() }
+            }
+                .safeAreaInset(edge: .top, spacing: 0) { StoreBanner(problem: storeProblem) }
                 .frame(minWidth: 980, minHeight: 600)
                 .tint(.liftGreen)
         }
@@ -80,7 +89,7 @@ struct SettingsView: View {
         Form {
             Picker("Weight unit", selection: Binding(get: { unit }, set: { new in
                 UnitSync.choose(WeightUnit(rawValue: new) ?? .lb, in: context)
-                try? context.save()
+                context.saveOrReport()
             })) {
                 ForEach(WeightUnit.allCases) { Text($0.rawValue).tag($0.rawValue) }
             }
@@ -88,7 +97,7 @@ struct SettingsView: View {
             Text("Shared with your iPhone through iCloud. Switching converts everything you've logged.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            LabeledContent("iCloud sync", value: CloudSync.enabled ? "On" : "Off in this build (data stays on this Mac)")
+            LabeledContent("iCloud sync", value: CloudSync.enabled ? SyncMonitor.shared.summary : "Off in this build (data stays on this Mac)")
         }
         .padding(20)
         .frame(width: 420)

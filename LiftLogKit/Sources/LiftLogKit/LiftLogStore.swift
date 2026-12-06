@@ -6,11 +6,13 @@ public enum LiftLogStore {
     /// iCloud container both the iPhone and the Mac app sync through.
     public static let cloudContainer = "iCloud.com.sainissankula.liftlog"
 
-    public static var schema: Schema {
-        Schema([Exercise.self, Routine.self, RoutineExercise.self, Workout.self,
-                WorkoutExercise.self, SetEntry.self, PersonalRecord.self,
-                Program.self, ProgramVersion.self, ProgramSlot.self, SyncedSettings.self])
-    }
+    public static let models: [any PersistentModel.Type] = [
+        Exercise.self, Routine.self, RoutineExercise.self, Workout.self,
+        WorkoutExercise.self, SetEntry.self, PersonalRecord.self,
+        Program.self, ProgramVersion.self, ProgramSlot.self, SyncedSettings.self,
+    ]
+
+    public static var schema: Schema { Schema(models) }
 
     /// - Parameters:
     ///   - cloud: sync through iCloud. Needs the iCloud capability, which needs a paid developer team.

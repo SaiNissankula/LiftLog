@@ -65,9 +65,9 @@ enum DemoData {
                 }
             }
         }
-        try? context.save()
+        context.saveOrReport()
         for e in all { Records.rebuild(e, context: context) }
-        try? context.save()
+        context.saveOrReport()
         let args = ProcessInfo.processInfo.arguments
         let shot = args.firstIndex(of: "-shot").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
         if shot == "home" { return }
@@ -107,7 +107,7 @@ enum DemoData {
                     }
                 }
             }
-            try? context.save()
+            context.saveOrReport()
             if shot == "early", let slot = p.nextWorkout, let r = slot.routine {
                 session.start(routine: r, slot: slot)
                 for s in (session.workout?.ordered.first?.orderedSets ?? []).prefix(3) { s.weight = 135; session.tick(s) }
@@ -138,7 +138,7 @@ enum DemoData {
                     context.insert(set)
                 }
             }
-            try? context.save()
+            context.saveOrReport()
             for n in names { Records.rebuild(ex(n), context: context) }
             session.startEmpty()
             let order = shot == "carry" ? names : shot == "kb" ? ["Goblet Squat", "Dumbbell Row", "Farmer's Carry"]

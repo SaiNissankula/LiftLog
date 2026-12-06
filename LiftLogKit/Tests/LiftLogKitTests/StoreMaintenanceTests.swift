@@ -168,3 +168,33 @@ extension StoreMaintenanceTests {
         #expect(w.unitRaw == "lb")
     }
 }
+
+/// #68: the store never crashes the app.
+@Suite("Store health", .serialized)
+struct StoreHealthTests {
+    @Test func aCorruptStoreFileOpensTheRecoveryStateInsteadOfCrashing() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = dir.appending(path: "default.store")
+        try Data("this is not a database".utf8).write(to: url)
+        let (container, problem) = StoreLoader.open(cloud: false, url: url)
+        guard case .cannotOpen = problem else { Issue.record("expected cannotOpen, got \(String(describing: problem))"); return }
+        // The empty store still works, so the app can show the recovery screen.
+        let ctx = ModelContext(container)
+        ctx.insert(Routine(name: "x"))
+        #expect(throws: Never.self) { try ctx.save() }
+    }
+
+    @Test func aHealthyStoreOpensWithNoProblem() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString).store")
+        let (_, problem) = StoreLoader.open(cloud: false, url: url)
+        #expect(problem == nil)
+    }
+
+    @Test func aFailedSaveIsReported() throws {
+        SaveReporter.shared.dismiss()
+        SaveReporter.shared.report(NSError(domain: "test", code: 1), while: "this workout")
+        #expect(SaveReporter.shared.lastError?.contains("this workout") == true)
+        SaveReporter.shared.dismiss()
+    }
+}

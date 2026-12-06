@@ -50,7 +50,7 @@ enum SlotDrag {
                 guard ok, program.insert(routine, at: at, in: context) else { continue }
                 at = at.map { $0 + 1 }
             }
-            try? context.save()
+            context.saveOrReport()
         }
     }
 }
@@ -106,7 +106,7 @@ private struct RoutineShelf: View {
     }
 
     private func add(_ routine: Routine?) {
-        if program.insert(routine, at: nil, in: context) { try? context.save() }
+        if program.insert(routine, at: nil, in: context) { context.saveOrReport() }
     }
 
     private func detail(_ r: Routine) -> String {
@@ -165,11 +165,11 @@ private struct CyclePane: View {
                 }
                 .onMove { from, to in
                     program.move(fromOffsets: from, toOffset: to, in: context)
-                    try? context.save()
+                    context.saveOrReport()
                 }
                 .onDelete { offsets in
                     for i in offsets.sorted(by: >) { program.remove(at: i, in: context) }
-                    try? context.save()
+                    context.saveOrReport()
                 }
                 .onInsert(of: [.plainText]) { index, providers in
                     SlotDrag.insert(providers, into: program, at: index, context: context)
@@ -197,14 +197,14 @@ private struct CyclePane: View {
             TextField("Program name", text: $program.name)
                 .font(.title.weight(.semibold))
                 .textFieldStyle(.plain)
-                .onChange(of: program.name) { try? context.save() }
+                .onChange(of: program.name) { context.saveOrReport() }
             Spacer()
             Text(status(count)).font(.callout).foregroundStyle(.secondary).monospacedDigit()
             Toggle("Active", isOn: Binding(
                 get: { program.isActive },
                 set: { on in
                     if on { program.activate(in: context) } else { program.isActive = false }
-                    try? context.save()
+                    context.saveOrReport()
                 }))
                 .toggleStyle(.switch)
                 .help("One program is active at a time. Turning this one on starts a fresh cycle.")
@@ -221,7 +221,7 @@ private struct CyclePane: View {
 
     private func remove(_ i: Int) {
         program.remove(at: i, in: context)
-        try? context.save()
+        context.saveOrReport()
     }
 
     private func dropZone(_ count: Int) -> some View {

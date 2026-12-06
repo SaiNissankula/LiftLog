@@ -51,7 +51,7 @@ enum SampleData {
                 context.insert(s)
             }
         }
-        try? context.save()
+        context.saveOrReport()
     }
 }
 
@@ -81,7 +81,7 @@ enum SyncReport {
             } else if CommandLine.arguments[i + 1] == "remove" {
                 existing.forEach { context.delete($0) }
             }
-            try? context.save()
+            context.saveOrReport()
         }
         Task { @MainActor in
             for tick in 1...6 {

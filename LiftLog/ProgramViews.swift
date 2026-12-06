@@ -44,7 +44,7 @@ struct ProgramCard: View {
                     .padding(.vertical, 6)
                     .onAppear {
                         program.rollOver()
-                        try? context.save()
+                        context.saveOrReport()
                     }
             }
         }
@@ -193,14 +193,14 @@ struct ProgramCard: View {
             HStack {
                 Button("Resume") {
                     program.resumeAfterBreak()
-                    try? context.save()
+                    context.saveOrReport()
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.liftGreen)
                 .foregroundStyle(.black)
                 Button("Restart cycle") {
                     program.restartCycle()
-                    try? context.save()
+                    context.saveOrReport()
                 }
                 .buttonStyle(.bordered)
             }
@@ -289,7 +289,7 @@ struct ProgramEditor: View {
                 TextField("Name", text: $program.name).font(.headline)
                 Toggle("Active program", isOn: Binding(get: { program.isActive }, set: { on in
                     if on { program.activate(in: context) } else { program.isActive = false }
-                    try? context.save()
+                    context.saveOrReport()
                 }))
                 .tint(.liftGreen)
             } footer: {
@@ -313,11 +313,11 @@ struct ProgramEditor: View {
                 }
                 .onMove { from, to in
                     program.move(fromOffsets: from, toOffset: to, in: context)
-                    try? context.save()
+                    context.saveOrReport()
                 }
                 .onDelete { idx in
                     for i in idx.sorted(by: >) { program.remove(at: i, in: context) }
-                    try? context.save()
+                    context.saveOrReport()
                 }
                 HStack(spacing: 20) {
                     Button(adding ? "Done adding" : "+ Add routine") { withAnimation { adding.toggle() } }
@@ -325,7 +325,7 @@ struct ProgramEditor: View {
                         .disabled(full && !adding)
                     Button("+ Add rest day") {
                         program.addRest(in: context)
-                        try? context.save()
+                        context.saveOrReport()
                     }
                     .foregroundStyle(Color.restBlue)
                     .disabled(full)
@@ -339,7 +339,7 @@ struct ProgramEditor: View {
                     ForEach(routines) { r in
                         Button {
                             program.add(r, in: context)
-                            try? context.save()
+                            context.saveOrReport()
                         } label: {
                             HStack {
                                 Image(systemName: "plus.circle.fill").foregroundStyle(Color.liftGreen)
@@ -375,7 +375,7 @@ struct ProgramEditor: View {
                     Button(confirmRestart ? "Tap again to restart the cycle" : "Restart cycle", role: .destructive) {
                         if confirmRestart {
                             program.restartCycle()
-                            try? context.save()
+                            context.saveOrReport()
                             confirmRestart = false
                         } else {
                             confirmRestart = true

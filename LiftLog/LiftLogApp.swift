@@ -8,13 +8,22 @@ struct LiftLogApp: App {
     private let container: ModelContainer
     @State private var session: WorkoutSession
     private let syncObserver: NSObjectProtocol
+    /// Set when the store opened without iCloud, or not at all (#68).
+    private let storeProblem: StoreProblem?
 
     init() {
-        do {
-            container = try LiftLogStore.container(cloud: CloudSync.enabled)
-        } catch {
-            fatalError("Could not open the LiftLog store: \(error)")
+        #if DEBUG && CLOUDKIT
+        // Fill the CloudKit development schema before the Production deploy (#23).
+        if ProcessInfo.processInfo.arguments.contains("-initCloudKitSchema") {
+            do { try StoreLoader.initializeCloudKitSchema() } catch {
+                print("CloudKit schema init failed: \(error)")
+            }
         }
+        #endif
+        // Never crash on launch: fall back to local-only, then to an empty store with a
+        // recovery screen.
+        (container, storeProblem) = StoreLoader.open(cloud: CloudSync.enabled)
+        if CloudSync.enabled, storeProblem == nil { SyncMonitor.shared.start() }
         SeedData.seedIfNeeded(container.mainContext)
         // IDs, merged library copies, history snapshots and one weight unit (#65, #66, #72).
         StoreMaintenance.run(container.mainContext)
@@ -32,7 +41,7 @@ struct LiftLogApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            RootView(storeProblem: storeProblem)
                 .environment(session)
                 .tint(.liftGreen)
         }
@@ -69,10 +78,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 
 struct RootView: View {
     @Environment(WorkoutSession.self) private var session
+    let storeProblem: StoreProblem?
 
     var body: some View {
         Group {
-            if session.isActive {
+            if case .cannotOpen = storeProblem {
+                StoreRecoveryView(problem: storeProblem!)
+            } else if session.isActive {
                 WorkoutView()
                     .transition(.asymmetric(
                         insertion: .opacity.combined(with: .offset(y: 30)).combined(with: .scale(scale: 0.98)),
@@ -82,6 +94,7 @@ struct RootView: View {
                     .transition(.opacity)
             }
         }
+        .safeAreaInset(edge: .top, spacing: 0) { StoreBanner(problem: storeProblem) }
         .animation(.snappy(duration: 0.25), value: session.isActive)
         .onChange(of: session.watchState, initial: true) { _, st in PhoneSync.shared.push(st) }
     }
