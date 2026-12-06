@@ -393,12 +393,12 @@ final class WorkoutSession {
             try? context.save()
         }
 
-        // Left side done: a short switch-sides rest (if set), then the right.
-        if set.side == .left, let right = we.partner(of: set), !right.isCompleted {
+        // Either side can be logged first. Stay on this exercise until its partner is done.
+        if let partner = we.partner(of: set), !partner.isCompleted {
             current = we
             let secs = we.exercise?.sideRestSeconds ?? 0
             if secs > 0 {
-                startRest(seconds: secs, for: we, side: true)
+                startRest(seconds: secs, for: we, sideCompletedAt: set.completedAt)
                 pane = .resting(we)
             } else {
                 stopRest()
@@ -413,6 +413,7 @@ final class WorkoutSession {
             let idx = group.firstIndex { $0 === we } ?? 0
             let after = Array(group[(idx + 1)...]).first { $0.nextOpenSet != nil }
             if let partner = after {
+                if sideRest { stopRest() }
                 current = partner
                 pane = .preSet(partner)
                 return
@@ -420,13 +421,13 @@ final class WorkoutSession {
             if let restart = group.first(where: { $0.nextOpenSet != nil }) {
                 current = restart
                 startRest(seconds: we.restSeconds, for: restart)
-                pane = .resting(restart)
+                pane = we.restSeconds > 0 ? .resting(restart) : .preSet(restart)
                 return
             }
         } else if we.nextOpenSet != nil {
             current = we
             startRest(seconds: we.restSeconds, for: we)
-            pane = .resting(we)
+            pane = we.restSeconds > 0 ? .resting(we) : .preSet(we)
             return
         }
 
@@ -435,12 +436,18 @@ final class WorkoutSession {
         current = next
         if let next {
             startRest(seconds: we.restSeconds, for: next)
+        } else if sideRest {
+            stopRest()
         }
         pane = .exerciseDone(finished: we, next: next)
     }
 
     func untick(_ set: SetEntry) {
         Feedback.setUnticked()
+        if sideRest, set.completedAt == restStartedAt {
+            stopRest()
+            if case .resting(let we) = pane { pane = .preSet(we) }
+        }
         set.completedAt = nil
         Task { @MainActor in
             await Task.yield()
@@ -523,10 +530,14 @@ final class WorkoutSession {
 
     // MARK: - Rest timer
 
-    private func startRest(seconds: Int, for next: WorkoutExercise, side: Bool = false) {
-        guard seconds > 0 else { return }
-        sideRest = side
-        restStartedAt = Date()
+    private func startRest(seconds: Int, for next: WorkoutExercise, sideCompletedAt: Date? = nil) {
+        guard seconds > 0 else {
+            stopRest()
+            return
+        }
+        sideRest = sideCompletedAt != nil
+        // Use the tick timestamp so undo can identify its timer, including after resume.
+        restStartedAt = sideCompletedAt ?? Date()
         restEndsAt = Date().addingTimeInterval(TimeInterval(seconds))
         persistRest()
         scheduleRestEnd()

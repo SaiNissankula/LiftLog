@@ -76,7 +76,7 @@ struct SessionTests {
         #expect(we.partner(of: we.orderedSets[0]) === we.orderedSets[1])
     }
 
-    @Test func tickingLeftStartsSwitchSidesRestThenRightStartsFullRest() async throws {
+    @Test(arguments: [false, true]) func eitherSideStartsSwitchRestThenWatchTickStartsFullRest(rightFirst: Bool) async throws {
         let ctx = try TestStore.context()
         let ex = TestStore.exercise("Bulgarian Split Squat", .dumbbell, in: ctx, unilateral: true)
         ex.sideRestSeconds = 20
@@ -85,22 +85,80 @@ struct SessionTests {
         let sets = we.orderedSets
         for s in sets { s.weight = 40; s.reps = 10 }
 
-        session.tick(sets[0])
+        session.tick(sets[rightFirst ? 1 : 0])
         #expect(session.sideRest)
         // Check the timer was set, not that it's still running: a slow CI simulator can take longer than 20 s here.
         #expect(session.restEndsAt != nil)
-        #expect(session.tickTarget === sets[1])
+        #expect(session.tickTarget === sets[rightFirst ? 0 : 1])
         let sideLength = try #require(session.restEndsAt).timeIntervalSince(try #require(session.restStartedAt))
         #expect(abs(sideLength - 20) < 1)
-        #expect(we.completedSetCount == 0, "a pair isn't a set until the right side is done")
+        if !rightFirst { #expect(we.completedSetCount == 0) }
 
-        session.tick(sets[1])
+        session.handle(.tick)
         await TestStore.settle()
         #expect(!session.sideRest)
         let fullLength = try #require(session.restEndsAt).timeIntervalSince(try #require(session.restStartedAt))
         #expect(abs(fullLength - Double(we.restSeconds)) < 1)
         #expect(we.completedSetCount == 1)
         session.skipRest()
+    }
+
+    @Test func undoAndActionButtonDuringSwitchRest() async throws {
+        let ctx = try TestStore.context()
+        let ex = TestStore.exercise("Lunge", .dumbbell, in: ctx, unilateral: true)
+        ex.sideRestSeconds = 3600
+        let session = start([ex], ctx: ctx)
+        let we = try #require(session.current)
+        let sets = we.orderedSets
+        session.tick(sets[1])
+        session.untick(sets[1])
+        #expect(session.restEndsAt == nil)
+        #expect(session.pane == .preSet(we))
+
+        session.actionButtonPress()
+        #expect(session.sideRest)
+        session.actionButtonPress()
+        #expect(!sets[1].isCompleted)
+        session.actionButtonPress()
+        #expect(sets[1].isCompleted)
+        #expect(!session.sideRest)
+        #expect(session.restEndsAt != nil)
+        session.skipRest()
+        await TestStore.settle()
+    }
+
+    @Test func switchRestClearsWhenThereIsNoFullRest() async throws {
+        let ctx = try TestStore.context()
+        let ex = TestStore.exercise("Lunge", .dumbbell, in: ctx, unilateral: true)
+        ex.sideRestSeconds = 3600
+        let session = start([ex], ctx: ctx)
+        let we = try #require(session.current)
+        we.restSeconds = 0
+        for set in we.orderedSets {
+            session.tick(set)
+            if set.side == .right {
+                #expect(!session.sideRest)
+                #expect(session.restEndsAt == nil)
+                if we.nextOpenSet != nil { #expect(session.pane == .preSet(we)) }
+            }
+        }
+        await TestStore.settle()
+    }
+
+    @Test func switchRestClearsOnSupersetHandoff() async throws {
+        let ctx = try TestStore.context()
+        let ex = TestStore.exercise("Lunge", .dumbbell, in: ctx, unilateral: true)
+        ex.sideRestSeconds = 3600
+        let row = TestStore.exercise("Row", .dumbbell, in: ctx)
+        let session = start([ex, row], ctx: ctx)
+        let exercises = try #require(session.workout?.ordered)
+        for we in exercises { we.supersetGroup = 1 }
+        session.tick(exercises[0].orderedSets[0])
+        session.handle(.tick)
+        #expect(session.pane == .preSet(exercises[1]))
+        #expect(session.restEndsAt == nil)
+        #expect(!session.sideRest)
+        await TestStore.settle()
     }
 
     @Test func zeroSideRestGoesStraightToTheRight() throws {
