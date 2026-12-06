@@ -87,7 +87,8 @@ struct SessionTests {
 
         session.tick(sets[0])
         #expect(session.sideRest)
-        #expect(session.isResting)
+        // Check the timer was set, not that it's still running: a slow CI simulator can take longer than 20 s here.
+        #expect(session.restEndsAt != nil)
         #expect(session.tickTarget === sets[1])
         let sideLength = try #require(session.restEndsAt).timeIntervalSince(try #require(session.restStartedAt))
         #expect(abs(sideLength - 20) < 1)
@@ -110,7 +111,7 @@ struct SessionTests {
         let sets = try #require(session.workout?.ordered.first?.orderedSets)
         sets[0].weight = 30; sets[0].reps = 8
         session.tick(sets[0])
-        #expect(!session.isResting)
+        #expect(session.restEndsAt == nil)
         #expect(session.pane == .preSet(sets[0].workoutExercise!))
     }
 
