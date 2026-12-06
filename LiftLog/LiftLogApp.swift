@@ -10,6 +10,7 @@ struct LiftLogApp: App {
     private let syncObserver: NSObjectProtocol
     /// Set when the store opened without iCloud, or not at all (#68).
     private let storeProblem: StoreProblem?
+    @State private var inbox = ProgramInbox()
 
     init() {
         #if DEBUG && CLOUDKIT
@@ -34,6 +35,7 @@ struct LiftLogApp: App {
         DemoData.loadIfRequested(container.mainContext, session: session)
         DemoData.importIfRequested(container.mainContext)
         #endif
+        ProgramSnapshotStore.sync(from: container.mainContext)
         PhoneSync.shared.onCommand = { [weak session] in session?.handle($0) }
         PhoneSync.shared.activate()
         _session = State(initialValue: session)
@@ -43,6 +45,7 @@ struct LiftLogApp: App {
         WindowGroup {
             RootView(storeProblem: storeProblem)
                 .environment(session)
+                .environment(inbox)
                 .tint(.liftGreen)
         }
         .modelContainer(container)
@@ -77,8 +80,11 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
 }
 
 struct RootView: View {
+    @Environment(\.modelContext) private var context
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(WorkoutSession.self) private var session
     let storeProblem: StoreProblem?
+    @Environment(ProgramInbox.self) private var inbox
 
     var body: some View {
         Group {
@@ -97,5 +103,11 @@ struct RootView: View {
         .safeAreaInset(edge: .top, spacing: 0) { StoreBanner(problem: storeProblem) }
         .animation(.snappy(duration: 0.25), value: session.isActive)
         .onChange(of: session.watchState, initial: true) { _, st in PhoneSync.shared.push(st) }
+        .onOpenURL { url in inbox.handle(url: url, workoutActive: session.isActive) }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            guard phase == .active else { return }
+            ProgramSnapshotStore.sync(from: context)
+            inbox.checkAppGroup(workoutActive: session.isActive)
+        }
     }
 }

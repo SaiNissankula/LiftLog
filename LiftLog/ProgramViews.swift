@@ -394,7 +394,20 @@ struct ProgramEditor: View {
             }
         }
         .navigationTitle(program.name.isEmpty ? "Program" : program.name)
-        .toolbar { EditButton() }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                ProgramShareButton(program: program)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                EditButton()
+            }
+        }
+        .onChange(of: program.name) { ProgramSnapshotStore.sync(from: context) }
+        .onChange(of: program.isActive) { ProgramSnapshotStore.sync(from: context) }
+        .onDisappear {
+            context.saveOrReport()
+            ProgramSnapshotStore.sync(from: context)
+        }
     }
 }
 
