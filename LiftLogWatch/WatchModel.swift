@@ -3,6 +3,7 @@ import Foundation
 import Observation
 import WatchConnectivity
 import WatchKit
+import WidgetKit
 
 /// The watch side: mirrors the phone's workout, sends taps back, runs a HealthKit workout
 /// for heart rate, and taps your wrist through the end of rest.
@@ -85,6 +86,10 @@ final class WatchModel: NSObject, WCSessionDelegate {
         if new.restEndsAt != old.restEndsAt { scheduleRestHaptics() }
         if new.active && workout == nil { startHealthWorkout() }
         if !new.active && old.active { endHealthWorkout() }
+        if new != old {
+            ComplicationStore.save(new)
+            WidgetCenter.shared.reloadAllTimelines()
+        }
     }
 
     // MARK: Rest haptics

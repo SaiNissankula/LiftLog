@@ -21,6 +21,8 @@ nonisolated struct WatchState: Codable, Equatable, Sendable {
     var restLabel: String?
     var doneSets = 0
     var totalSets = 0
+    /// The routine the Action button would start next, shown on complications when idle.
+    var upNext: String?
 
     var isResting: Bool { (restEndsAt ?? .distantPast) > Date() }
 
@@ -57,5 +59,22 @@ nonisolated enum WatchCommand: Codable, Sendable {
     static func decode(_ dict: [String: Any]) -> WatchCommand? {
         guard let data = dict["command"] as? Data else { return nil }
         return try? JSONDecoder().decode(WatchCommand.self, from: data)
+    }
+}
+
+/// The watch app saves the latest state here for its complications, which run in a separate
+/// process and can't use WatchConnectivity.
+nonisolated enum ComplicationStore {
+    static let group = "group.com.sainissankula.liftlog"
+    private static var defaults: UserDefaults { UserDefaults(suiteName: group) ?? .standard }
+
+    static func save(_ state: WatchState) {
+        defaults.set(try? JSONEncoder().encode(state), forKey: "state")
+    }
+
+    static func load() -> WatchState {
+        guard let data = defaults.data(forKey: "state"),
+              let state = try? JSONDecoder().decode(WatchState.self, from: data) else { return WatchState() }
+        return state
     }
 }
