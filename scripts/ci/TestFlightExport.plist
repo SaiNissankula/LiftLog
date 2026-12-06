@@ -12,6 +12,8 @@
 	<dict>
 		<key>com.sainissankula.liftlog</key>
 		<string>LiftLog CI Store com.sainissankula.liftlog</string>
+		<key>com.sainissankula.liftlog.MessagesExtension</key>
+		<string>LiftLog CI Store com.sainissankula.liftlog.MessagesExtension</string>
 		<key>com.sainissankula.liftlog.Widgets</key>
 		<string>LiftLog CI Store com.sainissankula.liftlog.Widgets</string>
 		<key>com.sainissankula.liftlog.watchkitapp</key>

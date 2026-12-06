@@ -1,6 +1,7 @@
 import LiftLogKit
 import SwiftData
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The program builder: routines (and a Rest day tile) on the left to drag into the cycle in the
 /// middle, and what one cycle plans per muscle on the right. Edits sync to the phone and apply
@@ -148,6 +149,8 @@ private struct CyclePane: View {
     @Environment(\.modelContext) private var context
     @Bindable var program: Program
     @State private var dropTargeted = false
+    @State private var exporting = false
+    @State private var exportDoc: LiftLogProgramDocument?
 
     var body: some View {
         let cycle = program.cycle
@@ -200,6 +203,19 @@ private struct CyclePane: View {
                 .onChange(of: program.name) { context.saveOrReport() }
             Spacer()
             Text(status(count)).font(.callout).foregroundStyle(.secondary).monospacedDigit()
+            Button {
+                let shared = SharedProgram(program: program)
+                exportDoc = LiftLogProgramDocument(program: shared)
+                exporting = true
+            } label: {
+                Label("Export .liftlog", systemImage: "square.and.arrow.up")
+            }
+            .disabled(!program.canShare)
+            .help("Save a .liftlog file to share this program")
+            .fileExporter(isPresented: $exporting,
+                          document: exportDoc,
+                          contentType: SharedProgram.contentType,
+                          defaultFilename: SharedProgram(program: program).displayName) { _ in }
             Toggle("Active", isOn: Binding(
                 get: { program.isActive },
                 set: { on in

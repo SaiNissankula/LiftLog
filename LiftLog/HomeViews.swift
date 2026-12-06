@@ -4,12 +4,15 @@ import SwiftUI
 /// Outside a workout: plain tabs and list/detail. On the closed screen the system moves
 /// the tab bar to the trailing edge; held wide it becomes a sidebar.
 struct HomeView: View {
+    @Environment(ProgramInbox.self) private var inbox
+
     var body: some View {
-        TabView {
-            Tab("Start", systemImage: "play.circle.fill") { StartView() }
-            Tab("Routines", systemImage: "list.bullet.rectangle") { RoutinesView() }
-            Tab("History", systemImage: "clock.arrow.circlepath") { HistoryView() }
-            Tab("Settings", systemImage: "gearshape") { SettingsView() }
+        @Bindable var inbox = inbox
+        TabView(selection: $inbox.selectedTab) {
+            Tab("Start", systemImage: "play.circle.fill", value: HomeTab.start) { StartView() }
+            Tab("Routines", systemImage: "list.bullet.rectangle", value: HomeTab.routines) { RoutinesView() }
+            Tab("History", systemImage: "clock.arrow.circlepath", value: HomeTab.history) { HistoryView() }
+            Tab("Settings", systemImage: "gearshape", value: HomeTab.settings) { SettingsView() }
         }
         .tabViewStyle(.sidebarAdaptable)
     }
@@ -195,6 +198,7 @@ enum RoutinesPick: Hashable {
 
 struct RoutinesView: View {
     @Environment(\.modelContext) private var context
+    @Environment(ProgramInbox.self) private var inbox
     @Query(sort: \Routine.createdAt) private var routines: [Routine]
     @Query(sort: \Program.createdAt) private var programs: [Program]
     @State private var selection: RoutinesPick?
@@ -210,15 +214,30 @@ struct RoutinesView: View {
         let loose = routines.filter { !inPrograms.contains($0.persistentModelID) && matches($0.name) }
         NavigationSplitView {
             List(selection: $selection) {
+                PendingProgramImportSection { imported in
+                    selection = .program(imported)
+                }
                 Section("Programs") {
                     ForEach(programs) { p in
                         let nested = p.routines.filter { matches($0.name) }
                         if matches(p.name) || !nested.isEmpty {
                             NavigationLink(value: RoutinesPick.program(p)) { ProgramRow(program: p) }
-                                .swipeActions {
+                                .contextMenu {
+                                    ProgramShareButton(program: p)
+                                    Divider()
                                     Button("Delete", role: .destructive) {
+                                        if selection == .program(p) { selection = nil }
                                         context.delete(p)
                                         context.saveOrReport()
+                                        ProgramSnapshotStore.sync(from: context)
+                                    }
+                                }
+                                .swipeActions {
+                                    Button("Delete", role: .destructive) {
+                                        if selection == .program(p) { selection = nil }
+                                        context.delete(p)
+                                        context.saveOrReport()
+                                        ProgramSnapshotStore.sync(from: context)
                                     }
                                 }
                             ForEach(matches(p.name) ? p.routines : nested) { r in
@@ -231,6 +250,7 @@ struct RoutinesView: View {
                             let p = Program.make(named: "New program", in: context)
                             if programs.allSatisfy({ !$0.isActive }) { p.activate(in: context) }
                             context.saveOrReport()
+                            ProgramSnapshotStore.sync(from: context)
                             selection = .program(p)
                         } label: { Label("New program", systemImage: "plus") }
                     }
@@ -243,6 +263,7 @@ struct RoutinesView: View {
                                 Button("Delete", role: .destructive) {
                                     context.delete(r)
                                     context.saveOrReport()
+                                    ProgramSnapshotStore.sync(from: context)
                                 }
                             }
                     }
@@ -268,8 +289,15 @@ struct RoutinesView: View {
                 NavigationStack { ProgramEditor(program: p) }
                     .id(p.persistentModelID)
             case nil:
-                ContentUnavailableView("Pick a program or routine", systemImage: "list.bullet.rectangle")
+                if let pending = inbox.pending {
+                    NavigationStack { SharedProgramPreviewView(program: pending) }
+                } else {
+                    ContentUnavailableView("Pick a program or routine", systemImage: "list.bullet.rectangle")
+                }
             }
+        }
+        .onChange(of: inbox.pending) { _, pending in
+            if pending != nil { selection = nil }
         }
     }
 

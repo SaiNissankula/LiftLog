@@ -89,6 +89,7 @@ struct WorkoutView: View {
 
 struct LogPane: View {
     @Environment(WorkoutSession.self) private var session
+    @Environment(ProgramInbox.self) private var inbox: ProgramInbox?
     let wide: Bool
     @State private var confirmDiscard = false
 
@@ -97,6 +98,20 @@ struct LogPane: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 14) {
+                        if let notice = inbox?.midWorkoutNotice {
+                            HStack(spacing: 8) {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundStyle(Color.liftGreen)
+                                Text(notice)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                Spacer(minLength: 4)
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 10))
+                            .onTapGesture { inbox?.dismissMidWorkoutNotice() }
+                        }
                         header(workout)
                         ForEach(workout.ordered) { we in
                             ExerciseCard(we: we, isCurrent: session.current === we)

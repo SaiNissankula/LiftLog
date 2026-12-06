@@ -54,6 +54,9 @@ struct LiftLogMacApp: App {
                     .keyboardShortcut("n")
                 Button("New Program") { NotificationCenter.default.post(name: .newProgram, object: nil) }
                     .keyboardShortcut("n", modifiers: [.command, .shift])
+                Divider()
+                Button("Import Program…") { NotificationCenter.default.post(name: .importProgram, object: nil) }
+                    .keyboardShortcut("o")
             }
         }
 
@@ -79,6 +82,7 @@ enum CloudSync {
 extension Notification.Name {
     static let newRoutine = Notification.Name("LiftLogMac.newRoutine")
     static let newProgram = Notification.Name("LiftLogMac.newProgram")
+    static let importProgram = Notification.Name("LiftLogMac.importProgram")
 }
 
 struct SettingsView: View {
