@@ -110,6 +110,7 @@ struct SessionTests {
         let session = start([ex], ctx: ctx)
         let we = try #require(session.current)
         let sets = we.orderedSets
+        session.setWeight(30, on: sets[0])
         session.tick(sets[1])
         session.untick(sets[1])
         #expect(session.restEndsAt == nil)
@@ -135,6 +136,7 @@ struct SessionTests {
         let we = try #require(session.current)
         we.restSeconds = 0
         for set in we.orderedSets {
+            set.weight = 30
             session.tick(set)
             if set.side == .right {
                 #expect(!session.sideRest)
@@ -153,6 +155,7 @@ struct SessionTests {
         let session = start([ex, row], ctx: ctx)
         let exercises = try #require(session.workout?.ordered)
         for we in exercises { we.supersetGroup = 1 }
+        session.setWeight(30, on: exercises[0].orderedSets[0])
         session.tick(exercises[0].orderedSets[0])
         session.handle(.tick)
         #expect(session.pane == .preSet(exercises[1]))
@@ -191,6 +194,49 @@ struct SessionTests {
         session.addSet(to: we)
         #expect(we.orderedSets.count == 8)
         #expect(we.orderedSets.suffix(2).map(\.side) == [.left, .right])
+    }
+
+    @Test(arguments: Equipment.allCases)
+    func zeroWeightByEquipment(_ equipment: Equipment) async throws {
+        let ctx = try TestStore.context()
+        let ex = TestStore.exercise("Test", equipment, in: ctx)
+        let session = start([ex], ctx: ctx)
+        let set = try #require(session.tickTarget)
+        let blocked = [Equipment.barbell, .dumbbell, .machine].contains(equipment)
+        #expect(session.watchState.requiresWeight == blocked)
+        session.handle(.tick)
+        #expect(set.isCompleted == !blocked)
+        if blocked {
+            #expect(session.restEndsAt == nil)
+            #expect(session.tickTarget === set)
+            guard case .needsWeight = session.actionButtonPress() else {
+                Issue.record("Expected the Action button to request a weight")
+                return
+            }
+            session.setWeight(25, on: set)
+            session.setWeight(0, on: set)
+            #expect(set.weight == 0)
+            #expect(set.workoutExercise?.orderedSets.last?.weight == 25)
+            session.setWeight(25, on: set)
+            session.tick(set)
+            #expect(set.isCompleted)
+            session.setWeight(0, on: set)
+            #expect(set.weight == 25)
+        }
+        await TestStore.settle()
+        session.skipRest()
+    }
+
+    @Test func unloadedDumbbellCarryCanBeLogged() async throws {
+        let ctx = try TestStore.context()
+        let ex = TestStore.exercise("Carry", .dumbbell, in: ctx, tracking: .distance)
+        let session = start([ex], ctx: ctx)
+        let set = try #require(session.tickTarget)
+        set.distance = 40
+        session.tick(set)
+        #expect(set.isCompleted)
+        await TestStore.settle()
+        session.skipRest()
     }
 
     // MARK: Ticking and PRs

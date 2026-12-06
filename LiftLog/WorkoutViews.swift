@@ -323,12 +323,29 @@ struct SetRow: View {
     @Environment(WorkoutSession.self) private var session
     @Bindable var set: SetEntry
     let we: WorkoutExercise
+    @State private var weightError = 0
 
     var body: some View {
         HStack(spacing: 6) {
             kindMenu
             previousButton
-            NumberField(value: set.weight, isInteger: false, onFocus: focused) { session.setWeight($0, on: set) }
+            NumberField(value: set.weight, isInteger: false, onFocus: focused, clearsWhileEditing: session.requiresWeight(set), onFinish: { value in
+                if value <= 0, session.requiresWeight(set) { session.rejectWeight(on: set) }
+            }) { session.setWeight($0, on: set) }
+                .keyframeAnimator(initialValue: CGFloat.zero, trigger: weightError) { field, progress in
+                    field.overlay {
+                        RoundedRectangle(cornerRadius: 8)
+                            .strokeBorder(.red.opacity(progress > 0 ? min(1, (1 - progress) * 3) : 0), lineWidth: 2)
+                            .allowsHitTesting(false)
+                    }
+                    .offset(x: sin(progress * .pi * 6) * 5 * (1 - progress))
+                } keyframes: { _ in
+                    MoveKeyframe(0)
+                    LinearKeyframe(1, duration: 0.55)
+                }
+                .onChange(of: session.weightErrorCount) {
+                    if session.rejectedWeightSet == set.persistentModelID { weightError += 1 }
+                }
                 .frame(minWidth: SetColumns.weight, maxWidth: 130)
             NumberField(value: set.amount, isInteger: !set.isDistance, onFocus: focused) { session.setAmount($0, on: set) }
                 .frame(minWidth: SetColumns.reps, maxWidth: 110)
@@ -462,6 +479,8 @@ struct NumberField: View {
     let value: Double
     let isInteger: Bool
     var onFocus: () -> Void = {}
+    var clearsWhileEditing = false
+    var onFinish: ((Double) -> Void)? = nil
     let onCommit: (Double) -> Void
 
     @State private var text = ""
@@ -479,7 +498,11 @@ struct NumberField: View {
             .onAppear { text = format(value) }
             .onChange(of: value) { _, v in if !focused { text = format(v) } }
             .onChange(of: text) { _, t in
-                if t.isEmpty { return }
+                guard focused else { return }
+                if t.isEmpty {
+                    if clearsWhileEditing { onCommit(0) }
+                    return
+                }
                 if let v = Double(t.replacingOccurrences(of: ",", with: ".")) { onCommit(v) }
             }
             .onChange(of: focused) { _, f in
@@ -490,6 +513,11 @@ struct NumberField: View {
                     }
                 } else {
                     if text.isEmpty { onCommit(0) }
+                    if let entered = Double(text.replacingOccurrences(of: ",", with: ".")) {
+                        onFinish?(entered)
+                    } else if text.isEmpty {
+                        onFinish?(0)
+                    }
                     text = format(value)
                 }
             }

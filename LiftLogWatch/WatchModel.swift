@@ -30,6 +30,10 @@ final class WatchModel: NSObject, WCSessionDelegate {
     // MARK: Commands
 
     func send(_ cmd: WatchCommand) {
+        if case .tick = cmd, state.requiresWeight == true, state.weight <= 0 {
+            WKInterfaceDevice.current().play(.failure)
+            return
+        }
         let s = WCSession.default
         guard s.activationState == .activated else { return }
         // The phone runs each envelope once, only within 30 s, and only on the set shown here

@@ -132,6 +132,7 @@ extension WorkoutSession {
             } else {
                 st.setTitle = "Warmup"
             }
+            st.requiresWeight = requiresWeight(s)
             st.weight = s.weight
             st.reps = s.isDistance ? Int(s.distance) : s.reps
             st.repsUnit = s.isDistance ? Units.distanceSymbol : nil

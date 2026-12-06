@@ -8,6 +8,7 @@ extension WorkoutSession {
     enum ButtonOutcome {
         case started(String)
         case ticked(String)
+        case needsWeight
         case skippedRest
         case allDone
     }
@@ -28,6 +29,7 @@ extension WorkoutSession {
         guard let set = tickTarget else { return .allDone }
         let name = set.workoutExercise?.name ?? "Set"
         tick(set)
+        guard set.isCompleted else { return .needsWeight }
         return .ticked("\(name) \(set.fullLabel)")
     }
 
@@ -78,6 +80,7 @@ struct NextSetIntent: AppIntent {
         switch session.actionButtonPress() {
         case .started(let name): return .result(dialog: "Started \(name)")
         case .ticked(let set): return .result(dialog: "Logged \(set)")
+        case .needsWeight: return .result(dialog: "Enter a weight before logging this set.")
         case .skippedRest: return .result(dialog: "Rest skipped")
         case .allDone: return .result(dialog: "Every set is done")
         }
