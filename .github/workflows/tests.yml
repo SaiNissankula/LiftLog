@@ -17,6 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      mobile: ${{ steps.diff.outputs.mobile }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -36,6 +37,7 @@ jobs:
           AFTER: ${{ github.sha }}
         run: |
           code=true
+          mobile=false
           case "$EVENT" in
             pull_request) base="$PR_BASE"; head="$PR_HEAD"; range="$base...$head" ;;
             push) base="$BEFORE"; head="$AFTER"; range="$base..$head" ;;
@@ -43,13 +45,21 @@ jobs:
           esac
           if [ -n "$base" ] && [ "$base" != "0000000000000000000000000000000000000000" ] \
              && git cat-file -e "$base^{commit}" 2>/dev/null \
-             && files=$(git diff --name-only "$range"); then
+             && files=$(git diff --no-renames --name-only "$range"); then
             echo "Changed files:"; echo "$files"
             pattern='\.(swift|pbxproj|entitlements|plist|xcprivacy|xcconfig|xcscheme|xcstrings|strings|h|m)$|\.xcodeproj/|\.xcassets/|(^|/)Package\.(swift|resolved)$|^scripts/|^\.github/|^\.changes/'
-            if ! echo "$files" | grep -qE "$pattern"; then code=false; fi
+            # Inputs shipped in the iPhone archive, including the embedded watch app.
+            mobile_pattern='^(LiftLog/|LiftLogWatch/|LiftLogWidgets/|LiftLogWatchWidgets/|LiftLogMessages/|WatchShared/|MessagesShared/|Shared/|LiftLogKit/Sources/|Config/|LiftLog\.xcodeproj/|Package\.(swift|resolved)$)'
+            if grep -Eq "$mobile_pattern" <<< "$files"; then mobile=true; fi
+            if [ "$mobile" = false ] && grep -Eq '^\.changes/' <<< "$files"; then
+              echo "::error::Version notes are only for iPhone or Watch releases."
+              exit 1
+            fi
+            if [ "$mobile" = false ] && ! grep -Eq "$pattern" <<< "$files"; then code=false; fi
           else
             echo "No usable base to compare with, so treat it as a code change."
           fi
+          echo "mobile=$mobile" >> "$GITHUB_OUTPUT"
           echo "code=$code" | tee -a "$GITHUB_OUTPUT"
 
   test:
@@ -63,6 +73,10 @@ jobs:
     outputs:
       test_count: ${{ steps.count.outputs.label || steps.skip.outputs.label }}
     steps:
+      - name: Check change detection succeeded
+        if: needs.changes.result != 'success'
+        run: exit 1
+
       - name: No code changed, skipping
         id: skip
         if: needs.changes.outputs.code == 'false'
@@ -77,7 +91,7 @@ jobs:
           fetch-depth: 0
 
       - name: Validate TestFlight version choice
-        if: github.event_name == 'pull_request' && needs.changes.outputs.code != 'false'
+        if: github.event_name == 'pull_request' && needs.changes.outputs.mobile == 'true'
         run: python3 -I scripts/ci/release_version.py --check-pr
 
       - name: Pick the newest Xcode 27
@@ -182,7 +196,7 @@ jobs:
 
   testflight:
     needs: [changes, test]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.code != 'false'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.changes.outputs.mobile == 'true'
     name: Upload to TestFlight
     runs-on: xcode-27
     permissions:
