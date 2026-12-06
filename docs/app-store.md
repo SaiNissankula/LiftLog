@@ -27,12 +27,15 @@ LiftLog is a fast strength-training log that uses the whole screen instead of st
 • On a regular iPhone, or folded, it's one clean column with the timer pinned to the top.
 • Apple Watch: see the next set, tick it from your wrist, adjust weight and reps, and feel the countdown at the end of rest. Heart rate is recorded and the workout saves to Apple Health.
 • Bring your history: import a CSV from Strong or Hevy. Export everything as CSV whenever you like.
+• Share a routine in Messages. Friends can run it from an App Clip, no install needed.
 • RPE on every set, warmups, drop sets and failure sets, supersets, routines, repeating programs with rest days, plate math using the plates your gym actually has, PRs and e1RM trends.
 • Rest timer on the lock screen with a Live Activity.
 • Haptics and sounds that confirm every tick, even in a loud gym.
 • iCloud sync across your devices. No account, no ads, no tracking.
 
-**Keywords (100):** gym,workout,log,strength,weightlifting,strong,hevy,import,rpe,foldable,plates,rest timer,watch
+**Keywords (100):** gym,workout,log,lifting,strength,weightlifting,tracker,rpe,foldable,plates,rest timer,watch,routine
+
+Other apps' names stay out of keywords (App Review Guideline 2.3.7).
 
 **Support URL:** https://github.com/SaiNissankula/LiftLog/issues
 **Marketing URL:** https://github.com/SaiNissankula/LiftLog

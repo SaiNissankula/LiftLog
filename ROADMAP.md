@@ -1,6 +1,6 @@
 # Roadmap
 
-**LiftLog is wrapped up as a portfolio piece, with one final experiment in progress.** It's an exploratory project with a TestFlight build, and it isn't being launched commercially ([why](README.md#why-im-stopping-here)). This page keeps what shipped, how I prioritized it, and the final experiment. Everything under Future ideas is **ideas, not commitments**: the backlog I'd pick up if I came back. Each line links to its GitHub issue, which holds the detail.
+**LiftLog is wrapped up as a portfolio piece, with one final experiment in progress.** It's an exploratory project with a TestFlight build, and it isn't being launched commercially ([why](README.md#launch-plan-and-kill-criteria)). This page keeps what shipped, how I prioritized it, and the final experiment. Everything under Future ideas is **ideas, not commitments**: the backlog I'd pick up if I came back. Each line links to its GitHub issue, which holds the detail.
 
 ## How I prioritize
 
