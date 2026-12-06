@@ -251,7 +251,7 @@ None of this is tested. It replaces the one-time $2.99 plan if the TestFlight nu
 
 ## Status
 
-Wrapped up as a portfolio piece, with one final experiment in progress: the App Clip for shared routines (#97). I used it for my own training on an iPhone Duo with an Apple Watch, and it changed based on what I hit at the gym until I stopped (see [Why I'm stopping here](#why-im-stopping-here)). A TestFlight build exists. It isn't on the App Store and isn't being launched commercially. [docs/STATUS.md](docs/STATUS.md) lists what's tested, what's only been checked by hand, and the known gaps.
+Wrapped up as a portfolio piece, with one final experiment in progress: the App Clip for shared routines (#97). I used it for my own training on an iPhone Duo with an Apple Watch, and it changed based on what I hit at the gym until I stopped (see [Why I'm stopping here](#why-im-stopping-here)). A TestFlight build exists. It's going up free on the App Store so the App Clip can run, but isn't being launched commercially. [docs/STATUS.md](docs/STATUS.md) lists what's tested, what's only been checked by hand, and the known gaps.
 
 <p>
   <img src="docs/appstore/log.png" width="180" alt="Regular iPhone: the workout log">
