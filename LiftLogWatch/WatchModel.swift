@@ -32,12 +32,15 @@ final class WatchModel: NSObject, WCSessionDelegate {
     func send(_ cmd: WatchCommand) {
         let s = WCSession.default
         guard s.activationState == .activated else { return }
+        // The phone runs each envelope once, only within 30 s, and only on the set shown here
+        // (#67), so the queued fallback after a failed message is safe.
+        let envelope = WatchEnvelope(cmd, setUID: state.setUID).encoded()
         if s.isReachable {
-            s.sendMessage(cmd.encoded(), replyHandler: nil) { _ in
-                s.transferUserInfo(cmd.encoded())
+            s.sendMessage(envelope, replyHandler: nil) { _ in
+                s.transferUserInfo(envelope)
             }
         } else {
-            s.transferUserInfo(cmd.encoded())
+            s.transferUserInfo(envelope)
         }
         // Show the result straight away; the phone's next update confirms it.
         switch cmd {
@@ -47,7 +50,7 @@ final class WatchModel: NSObject, WCSessionDelegate {
             state.reps = max(0, state.reps + d * (state.repsUnit == nil ? 1 : 5))
             WKInterfaceDevice.current().play(.click)
         case .adjustWeight(let d):
-            state.weight = max(0, state.weight + Double(d) * (state.unit == "kg" ? 2.5 : 5))
+            state.weight = max(0, state.weight + Double(d) * (state.weightStep ?? (state.unit == "kg" ? 2.5 : 5)))
             WKInterfaceDevice.current().play(.click)
         case .skipRest:
             state.restEndsAt = nil

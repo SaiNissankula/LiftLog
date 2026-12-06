@@ -70,6 +70,8 @@ final class WorkoutSession {
     var programChoice: Bool?
 
     @ObservationIgnored let context: ModelContext
+    /// Drops repeated, late and mis-aimed watch commands (#67).
+    @ObservationIgnored var watchGate = WatchCommandGate()
     @ObservationIgnored private var restTask: Task<Void, Never>?
     @ObservationIgnored private var bannerTask: Task<Void, Never>?
     @ObservationIgnored private var activity: Activity<RestActivityAttributes>?
