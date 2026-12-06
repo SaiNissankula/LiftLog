@@ -1,10 +1,10 @@
 # LiftLog: current state
 
-Last updated December 5, 2026.
+Last updated December 6, 2026.
 
 ## Summary
 
-LiftLog runs every day on my iPhone and Apple Watch Ultra, and the Mac app builds routines and programs. All three sync through iCloud. It is getting ready for TestFlight, so friends and family can try it. The data fixes that had to land before the iCloud schema goes to Production are done (#65, #66, #67, #68, #72). It is not on the App Store.
+**LiftLog is wrapped up as a portfolio piece, with one final experiment in progress: an App Clip for shared routines (#97).** It's an exploratory project: it runs on my iPhone and Apple Watch Ultra, the Mac app builds routines and programs, and all three sync through iCloud. A TestFlight build exists. It is not on the App Store and isn't being launched commercially ([why](../README.md#why-im-stopping-here)). The last work was fixing the bugs that could make logged data wrong: Tick logging a set that isn't on screen, and a mid-workout rest change rewriting the exercise default (#87). Apart from the App Clip, nothing else is planned; the open issues and the [roadmap](../ROADMAP.md) are future ideas, not commitments.
 
 ## Features
 
@@ -44,11 +44,9 @@ cd LiftLogKit && swift test
 - The Live Activity, music, sounds and haptics.
 - Sync between real devices beyond my own use (#24).
 
-## Before TestFlight
+## Release
 
-1. Deploy the CloudKit schema to Production (#23). This can't be undone, so it waits for the schema fixes above.
-2. Create the App Store Connect record, archive with the release Xcode, and upload.
-3. Set up an external tester group with a public link. The first build needs Apple's beta review.
+The CloudKit schema is deployed to Production (#23), and CI uploads a TestFlight build on every green build of main that changes the shipped app. There's no App Store release planned.
 
 ## Known gaps
 
@@ -57,4 +55,4 @@ cd LiftLogKit && swift test
 - The workout engine still lives in the iPhone app instead of LiftLogKit (#69).
 - Strong's distance unit is a guess when the CSV doesn't say.
 
-See the [roadmap](../ROADMAP.md) and the open issues for what's next.
+These stay open as future ideas. See the [roadmap](../ROADMAP.md) and the open issues.

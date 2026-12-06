@@ -4,7 +4,21 @@
 
 A strength-training logger built for a foldable phone. When the phone is open, the left half is your workout log and the right half shows whatever you need at that moment. An Apple Watch app lets you tick sets and run rest without touching the phone.
 
-**[Roadmap](ROADMAP.md)**: what's next and how I prioritize it. Programs are first.
+**Status: wrapped up as a portfolio piece, with one final experiment in progress: an App Clip for shared routines ([#97](https://github.com/SaiNissankula/LiftLog/issues/97)).** It's an exploratory project I built end to end. A TestFlight build exists, and it isn't being launched commercially.
+
+## Why I'm stopping here
+
+LiftLog was never meant to be a business first. The goal was to practice the whole product loop on something I use every week: user research, spec, decisions, build, CI, and release to TestFlight, with AI agents doing most of the typing while I directed. That goal is met, so this is a good place to stop.
+
+The market is the other reason. Hevy's free tier, Strong, Boostcamp and others already give lifters free logging without intrusive ads. LiftLog's differences (two panes on a foldable, Watch and Mac apps, no account thanks to iCloud, sharing over iMessage) are real but niche.
+
+Building is now table stakes; distribution is the job. Paid installs in Health & Fitness cost more than a sale would net, and growing without ads needs a loop, like sharing or coaches, that only real user testing could prove. My research was also based on app reviews, which is a self-selected sample that skews negative. And skipping accounts in favor of iCloud was a deliberate tradeoff (no ops cost, no sign-up), not something I proved users prefer.
+
+So I stopped before spending anything on user acquisition, and fixed only the bugs that could make your data wrong, so the app is trustworthy to try. One experiment is left: an App Clip for shared routines ([#97](https://github.com/SaiNissankula/LiftLog/issues/97)). A friend taps a shared routine in iMessage and runs it, with rest timers and a summary at the end, without installing anything. It's the cheapest test of whether sharing can be a growth loop. The paid coach tier ([#98](https://github.com/SaiNissankula/LiftLog/issues/98)) stays a documented idea.
+
+What's next for me: running the same loop on problems that have a paying customer and messy real-world systems.
+
+**[Roadmap](ROADMAP.md)**: what shipped, how I prioritized it, the final experiment, and the future ideas I'd pick up if I came back. None of those ideas are commitments.
 
 <p>
   <img src="docs/screenshots/duo-open-resting.png" width="560" alt="Open and held wide: the log on the left, the rest timer on the right">
@@ -235,7 +249,7 @@ None of this is tested. It replaces the one-time $2.99 plan if the TestFlight nu
 
 ## Status
 
-I use it for my own training on an iPhone Duo with an Apple Watch, and it keeps changing based on what I hit at the gym. It isn't on the App Store yet. "LiftLog" is already taken there, so the store name will change. [docs/STATUS.md](docs/STATUS.md) lists what's tested, what's only been checked by hand, and the known gaps.
+Wrapped up as a portfolio piece, with one final experiment in progress: the App Clip for shared routines (#97). I used it for my own training on an iPhone Duo with an Apple Watch, and it changed based on what I hit at the gym until I stopped (see [Why I'm stopping here](#why-im-stopping-here)). A TestFlight build exists. It isn't on the App Store and isn't being launched commercially. [docs/STATUS.md](docs/STATUS.md) lists what's tested, what's only been checked by hand, and the known gaps.
 
 <p>
   <img src="docs/appstore/log.png" width="180" alt="Regular iPhone: the workout log">

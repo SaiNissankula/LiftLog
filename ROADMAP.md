@@ -1,6 +1,6 @@
 # Roadmap
 
-What I'm building next for LiftLog, and why. Each line links to its GitHub issue, which holds the detail. The issues are the source of truth, and this page is just the order.
+**LiftLog is wrapped up as a portfolio piece, with one final experiment in progress.** It's an exploratory project with a TestFlight build, and it isn't being launched commercially ([why](README.md#why-im-stopping-here)). This page keeps what shipped, how I prioritized it, and the final experiment. Everything under Future ideas is **ideas, not commitments**: the backlog I'd pick up if I came back. Each line links to its GitHub issue, which holds the detail.
 
 ## How I prioritize
 
@@ -20,12 +20,21 @@ Sizes: S, M, L and XL. They're estimates, not commitments.
 - Programs v1: repeating 1–14 slot cycles with rest days, next up, volume balance and adherence ([#43](https://github.com/SaiNissankula/LiftLog/issues/43))
 - iCloud sync between the iPhone and the Mac, with the schema deployed to Production ([#9](https://github.com/SaiNissankula/LiftLog/issues/9), [#23](https://github.com/SaiNissankula/LiftLog/issues/23))
 - A store that's safe to share: unit-free weights, no duplicate library, history that doesn't change when an exercise is edited, safe watch commands, no silent save failures ([#65](https://github.com/SaiNissankula/LiftLog/issues/65)–[#68](https://github.com/SaiNissankula/LiftLog/issues/68), [#72](https://github.com/SaiNissankula/LiftLog/issues/72))
+- The last data-correctness fixes: Tick logs only the set on screen, and a mid-workout rest change no longer rewrites the exercise default ([#87](https://github.com/SaiNissankula/LiftLog/issues/87))
 - TestFlight upload on every green build of main ([#3](https://github.com/SaiNissankula/LiftLog/issues/3))
 - Apple Watch complications and Action button, the Mac routine builder in the same repo
 
-## Now
+## Final experiment
 
-Get a trustworthy TestFlight build in my hands, and stop losing data.
+**App Clip for shared routines** ([#97](https://github.com/SaiNissankula/LiftLog/issues/97)). A friend taps a routine shared in iMessage and runs just that routine in an App Clip, with no install: rest timers, adding or removing sets, changing weight and reps, and a summary at the end. It works as close as possible to a workout in the full app, minus adding exercises. It's the cheapest test of whether sharing can be a growth loop.
+
+## Future ideas
+
+If I came back after the App Clip, the next step would still be distribution, not features: a paid coach tier ([#98](https://github.com/SaiNissankula/LiftLog/issues/98)), tested with real lifters on TestFlight. The lists below keep the order I'd have worked in.
+
+### First
+
+Device checks and trust fixes for a wider TestFlight group.
 
 - [Check the iPhone features on the real Duo](https://github.com/SaiNissankula/LiftLog/issues/4) (S, device check)
 - [Check the watch features during a real workout](https://github.com/SaiNissankula/LiftLog/issues/25) (S, device check)
@@ -35,10 +44,9 @@ Get a trustworthy TestFlight build in my hands, and stop losing data.
 - [Ask for notification permission at the first rest, with a reason](https://github.com/SaiNissankula/LiftLog/issues/83) (S)
 - [One "next up" everywhere](https://github.com/SaiNissankula/LiftLog/issues/80) (S)
 - [Routine screen: steppers overlap](https://github.com/SaiNissankula/LiftLog/issues/49) (S, bug)
-- [Changing rest mid-workout shouldn't silently rewrite the exercise default](https://github.com/SaiNissankula/LiftLog/issues/87) (S, bug)
 - [First-run card on an empty Start: import, units, sample routine](https://github.com/SaiNissankula/LiftLog/issues/88) (S)
 
-## Next
+### Next
 
 - [Exercise notes during a workout, with pinned notes](https://github.com/SaiNissankula/LiftLog/issues/32) (S)
 - [Rest timer presets under a minute, plus a custom time](https://github.com/SaiNissankula/LiftLog/issues/33) (S)
@@ -55,7 +63,7 @@ Get a trustworthy TestFlight build in my hands, and stop losing data.
 - [Program progress: stop replaying history on every read](https://github.com/SaiNissankula/LiftLog/issues/70) (S)
 - [CI: cut build and test time](https://github.com/SaiNissankula/LiftLog/issues/91) (M)
 
-## Later
+### Later
 
 - [Suggest the next weight: simple progression and deload hints](https://github.com/SaiNissankula/LiftLog/issues/86) (M)
 - [Standalone watch workouts: leave the phone in the locker](https://github.com/SaiNissankula/LiftLog/issues/26) (XL)
