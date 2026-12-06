@@ -14,8 +14,24 @@ done
 [[ "$(xcodebuild -version)" == *"Build version 27B52" ]] || { echo 'Release Xcode 27.2 (27B52) required'; exit 1; }
 
 umask 077
-key=$(mktemp "$RUNNER_TEMP/liftlog-key.XXXXXX")
-trap 'rm -f "$key"' EXIT
+work=$(mktemp -d "$RUNNER_TEMP/liftlog-signing.XXXXXX")
+key="$work/AuthKey_$ASC_KEY_ID.p8"
+keychain="$work/signing.keychain-db"
+cleanup() {
+  security delete-keychain "$keychain" >/dev/null 2>&1 || true
+  rm -rf "$work"
+}
+trap cleanup EXIT
+password=$(openssl rand -hex 32)
+security create-keychain -p "$password" "$keychain"
+security unlock-keychain -p "$password" "$keychain"
+security set-keychain-settings -lut 3600 "$keychain"
+printf '%s' "${APPLE_DISTRIBUTION_P12:?}" | base64 -D > "$work/identity.p12"
+security import "$work/identity.p12" -k "$keychain" -P "${APPLE_DISTRIBUTION_PASSWORD:?}" -T /usr/bin/codesign -T /usr/bin/security
+unset APPLE_DISTRIBUTION_P12 APPLE_DISTRIBUTION_PASSWORD
+security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
+# The GitHub-hosted Mac is disposable. Keep its login keychain available for automatic provisioning.
+security list-keychains -d user -s "$keychain" "$HOME/Library/Keychains/login.keychain-db"
 printf '%s\n' "$ASC_PRIVATE_KEY" > "$key"
 unset ASC_PRIVATE_KEY
 auth=(-allowProvisioningUpdates -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
