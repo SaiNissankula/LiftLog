@@ -40,8 +40,24 @@ jobs:
           xcrun simctl list devices | grep "$UDID"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
 
-      - name: LiftLogKit package tests (macOS)
+      - name: LiftLogKit package tests, including the store safety tests (macOS)
         run: swift test 2>&1 | grep -E "^(✔|✘)|error:|Test run" ; exit ${PIPESTATUS[0]}
+
+      - name: Build the Mac app
+        run: |
+          mkdir -p build
+          status=0
+          xcodebuild build \
+            -project Mac/LiftLogMac.xcodeproj \
+            -scheme LiftLogMac \
+            -configuration Debug \
+            -destination 'platform=macOS' \
+            -derivedDataPath build/mac \
+            CODE_SIGNING_ALLOWED=NO \
+            > build/mac-build.log 2>&1 || status=$?
+          grep -E "error:|\*\* BUILD" build/mac-build.log || true
+          if [ "$status" -ne 0 ]; then tail -40 build/mac-build.log; fi
+          exit $status
 
       - name: Test
         run: |
@@ -73,5 +89,6 @@ jobs:
             build/Tests.xcresult
             build/junit.xml
             build/xcodebuild.log
+            build/mac-build.log
           if-no-files-found: warn
           retention-days: 30

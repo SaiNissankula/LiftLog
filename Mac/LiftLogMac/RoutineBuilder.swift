@@ -17,20 +17,12 @@ struct RoutineBuilder: View {
     }
 }
 
-/// What a library row carries while it's dragged: the exercise's store identifier as text.
+/// Drag and drop of library exercises. The payload format lives in LiftLogKit (`ExerciseTransfer`).
 enum ExerciseDrag {
-    static let prefix = "liftlog.exercise:"
-
-    static func payload(for exercise: Exercise) -> String {
-        let data = (try? JSONEncoder().encode(exercise.persistentModelID)) ?? Data()
-        return prefix + data.base64EncodedString()
-    }
+    static func payload(for exercise: Exercise) -> String { ExerciseTransfer.payload(for: exercise) }
 
     static func exercise(from payload: String, in context: ModelContext) -> Exercise? {
-        guard payload.hasPrefix(prefix),
-              let data = Data(base64Encoded: String(payload.dropFirst(prefix.count))),
-              let id = try? JSONDecoder().decode(PersistentIdentifier.self, from: data) else { return nil }
-        return context.model(for: id) as? Exercise
+        ExerciseTransfer.exercise(from: payload, in: context)
     }
 
     /// Reads dropped payloads and inserts the exercises in order, starting at `index`.
