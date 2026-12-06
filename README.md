@@ -153,7 +153,10 @@ You can swipe to pin a view (plate loader, last session, trend), and the next ti
 
 ```
 LiftLog/          iPhone app
+LiftLogKit/       Shared data model (Swift package), used by the iPhone and Mac apps
+Mac/              Mac routine builder (see Mac/README.md)
 LiftLogWatch/     Apple Watch app
+LiftLogWatchWidgets/  Watch complications
 LiftLogWidgets/   Live Activity for the rest timer
 LiftLogTests/     Unit tests (Swift Testing)
 Shared/           Live Activity attributes (app + widget)
@@ -166,9 +169,16 @@ Open `LiftLog.xcodeproj` in Xcode 27 or later. In Signing & Capabilities, set yo
 
 In a Debug build, the `-demo` launch argument seeds four weeks of history and starts a routine, so every pane has something to show. Add `-shot rest`, `-shot picker`, `-shot summary` or `-shot home` to open a specific screen for screenshots, or `-importCSV /path/to/export.csv` to test an import.
 
-Debug builds keep data on the device, so a free Apple account can run them. The Release configuration turns on iCloud sync and needs a paid developer team.
+Builds on a real iPhone, and every Mac build, sync through iCloud and need the paid developer team. Simulator builds keep data local.
 
-The **LiftLogTests** target has 41 unit tests covering the lifting math, auto-fill, left/right sets, carries, PRs and Strong/Hevy import and export. Run them with ⌘U in Xcode. GitHub Actions runs them on every pull request and every push to main.
+The **LiftLogTests** target covers the lifting math, auto-fill, left/right sets, carries, PRs, the Action button and Strong/Hevy import and export. Run them with ⌘U in Xcode. `swift test` runs the LiftLogKit tests, including the store safety tests:
+
+- **Schema snapshot:** fails when the data model changes, until the change is accepted on purpose.
+- **Migration:** opens a store saved by the first version and checks nothing was lost.
+- **Additive-only CloudKit check:** fails if a field that's in the CloudKit Production schema is removed, renamed or retyped.
+- **Mac ↔ phone round trip:** a routine built the way the Mac builds it reads back intact from a second container.
+
+One GitHub Actions run does all of it on every pull request and every push to main: the LiftLogKit tests, the Mac build, and the iPhone and watch tests.
 
 ## Business model
 

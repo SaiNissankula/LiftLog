@@ -14,9 +14,14 @@ public enum LiftLogStore {
     /// - Parameters:
     ///   - cloud: sync through iCloud. Needs the iCloud capability, which needs a paid developer team.
     ///   - inMemory: a throwaway store, for tests and previews.
-    public static func container(cloud: Bool, inMemory: Bool = false) throws -> ModelContainer {
-        let config = ModelConfiguration(schema: schema, isStoredInMemoryOnly: inMemory,
-                                        cloudKitDatabase: cloud && !inMemory ? .private(cloudContainer) : .none)
+    ///   - url: a store file other than the default one, for tests that reopen a saved store.
+    public static func container(cloud: Bool, inMemory: Bool = false, url: URL? = nil) throws -> ModelContainer {
+        let database: ModelConfiguration.CloudKitDatabase = cloud && !inMemory ? .private(cloudContainer) : .none
+        let config = if let url {
+            ModelConfiguration(schema: schema, url: url, cloudKitDatabase: database)
+        } else {
+            ModelConfiguration(schema: schema, isStoredInMemoryOnly: inMemory, cloudKitDatabase: database)
+        }
         return try ModelContainer(for: schema, configurations: config)
     }
 }

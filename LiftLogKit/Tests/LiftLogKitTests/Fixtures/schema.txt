@@ -1,0 +1,67 @@
+# The shared data model. Regenerate with LIFTLOG_UPDATE_SNAPSHOTS=1 swift test.
+Exercise.barWeight: Double
+Exercise.createdAt: Date
+Exercise.cues: String
+Exercise.defaultRestSeconds: Int
+Exercise.equipmentRaw: String
+Exercise.isCustom: Bool
+Exercise.name: String
+Exercise.notes: String
+Exercise.plateLoaded: Bool
+Exercise.primaryMuscles: Array<String>
+Exercise.records -> PersonalRecord[]
+Exercise.routineItems -> RoutineExercise[]
+Exercise.secondaryMuscles: Array<String>
+Exercise.sideRestSeconds: Int
+Exercise.singleBell: Bool
+Exercise.stackStep: Double
+Exercise.trackingRaw: String
+Exercise.unilateral: Bool
+Exercise.workoutExercises -> WorkoutExercise[]
+PersonalRecord.achievedAt: Date
+PersonalRecord.exercise -> Exercise
+PersonalRecord.kindRaw: String
+PersonalRecord.reps: Int
+PersonalRecord.setEntry -> SetEntry
+PersonalRecord.value: Double
+PersonalRecord.weight: Double
+Routine.createdAt: Date
+Routine.items -> RoutineExercise[]
+Routine.name: String
+Routine.notes: String
+Routine.workouts -> Workout[]
+RoutineExercise.exercise -> Exercise
+RoutineExercise.order: Int
+RoutineExercise.repHigh: Int
+RoutineExercise.repLow: Int
+RoutineExercise.restSeconds: Int
+RoutineExercise.routine -> Routine
+RoutineExercise.supersetGroup: Optional<Int>?
+RoutineExercise.targetRPE: Optional<Double>?
+RoutineExercise.targetSets: Int
+SetEntry.completedAt: Optional<Date>?
+SetEntry.distance: Double
+SetEntry.index: Int
+SetEntry.kindRaw: String
+SetEntry.records -> PersonalRecord[]
+SetEntry.reps: Int
+SetEntry.rpe: Optional<Double>?
+SetEntry.sideRaw: Optional<String>?
+SetEntry.weight: Double
+SetEntry.workoutExercise -> WorkoutExercise
+Workout.endedAt: Optional<Date>?
+Workout.exercises -> WorkoutExercise[]
+Workout.name: String
+Workout.notes: String
+Workout.routine -> Routine
+Workout.startedAt: Date
+WorkoutExercise.exercise -> Exercise
+WorkoutExercise.notes: String
+WorkoutExercise.order: Int
+WorkoutExercise.repHigh: Optional<Int>?
+WorkoutExercise.repLow: Optional<Int>?
+WorkoutExercise.restSeconds: Int
+WorkoutExercise.sets -> SetEntry[]
+WorkoutExercise.supersetGroup: Optional<Int>?
+WorkoutExercise.targetRPE: Optional<Double>?
+WorkoutExercise.workout -> Workout
