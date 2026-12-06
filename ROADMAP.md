@@ -1,6 +1,6 @@
 # Roadmap
 
-**LiftLog is launching free on the App Store as an Apple-platform showcase.** The App Clip for shared routines ([#97](https://github.com/SaiNissankula/LiftLog/issues/97)) is the last feature. After launch I run one month of small paid ads as a learning exercise, then hold a kill review at launch + 30 days: I kill it if fewer than 20% of installs log a workout in week 2, or if there's less than 1 organic install for every 5 paid ([plan](README.md#launch-plan-and-kill-criteria)). This page keeps what shipped, how I prioritized it, and the last feature. Everything under Future ideas is **ideas, not commitments**: the backlog I'd pick up if the kill review says keep going. Each line links to its GitHub issue, which holds the detail.
+**LiftLog is submitted to the App Store as a free Apple-platform showcase.** 0.2.0 (build 347700343387), with the App Clip, went to App Review on December 6, 2026. It's Waiting for Review, set to manual release. The App Clip for shared routines ([#97](https://github.com/SaiNissankula/LiftLog/issues/97)) shipped as the last feature. After release I run one month of small paid ads as a learning exercise, then hold a kill review at release + 30 days: I kill it if fewer than 20% of installs log a workout in week 2, or if there's less than 1 organic install for every 5 paid ([plan](README.md#launch-plan-and-kill-criteria)). This page keeps what shipped, how I prioritized it, and the last feature. Everything under Future ideas is **ideas, not commitments**: the backlog I'd pick up if the kill review says keep going. Each line links to its GitHub issue, which holds the detail.
 
 ## How I prioritize
 
@@ -16,6 +16,8 @@ Sizes: S, M, L and XL. They're estimates, not commitments.
 
 ## Shipped
 
+- App Store submission: 0.2.0 (build 347700343387), free, in App Review since December 6, 2026
+- App Clip for shared routines ([#97](https://github.com/SaiNissankula/LiftLog/issues/97), [#108](https://github.com/SaiNissankula/LiftLog/pull/108))
 - iMessage program sharing, with a .liftlog file fallback ([#60](https://github.com/SaiNissankula/LiftLog/issues/60))
 - Programs v1: repeating 1–14 slot cycles with rest days, next up, volume balance and adherence ([#43](https://github.com/SaiNissankula/LiftLog/issues/43))
 - iCloud sync between the iPhone and the Mac, with the schema deployed to Production ([#9](https://github.com/SaiNissankula/LiftLog/issues/9), [#23](https://github.com/SaiNissankula/LiftLog/issues/23))
@@ -24,13 +26,13 @@ Sizes: S, M, L and XL. They're estimates, not commitments.
 - TestFlight upload on every green build of main ([#3](https://github.com/SaiNissankula/LiftLog/issues/3))
 - Apple Watch complications and Action button, the Mac routine builder in the same repo
 
-## Final experiment
+## Last feature: the App Clip (shipped)
 
-**App Clip for shared routines** ([#97](https://github.com/SaiNissankula/LiftLog/issues/97)). A friend taps a routine shared in iMessage and runs just that routine in an App Clip, with no install: rest timers, adding or removing sets, changing weight and reps, and a summary at the end. It works as close as possible to a workout in the full app, minus adding exercises. It's the cheapest test of whether sharing can be a growth loop.
+**App Clip for shared routines** ([#97](https://github.com/SaiNissankula/LiftLog/issues/97), shipped in [#108](https://github.com/SaiNissankula/LiftLog/pull/108) and part of 0.2.0). A friend taps a routine shared in iMessage and runs just that routine in an App Clip, with no install: rest timers, adding or removing sets, changing weight and reps, and a summary at the end. It works as close as possible to a workout in the full app, minus adding exercises. It's the cheapest test of whether sharing can be a growth loop, and the kill review will show whether it worked.
 
 ## Future ideas
 
-If I came back after the App Clip, the next step would still be distribution, not features: a paid coach tier ([#98](https://github.com/SaiNissankula/LiftLog/issues/98)), tested with real lifters on TestFlight. The lists below keep the order I'd have worked in.
+If the kill review says keep going, the next step is still distribution, not features: a paid coach tier ([#98](https://github.com/SaiNissankula/LiftLog/issues/98)), tested with real lifters on TestFlight. The lists below keep the order I'd have worked in.
 
 ### First
 

@@ -4,7 +4,7 @@
 
 A strength-training logger built for a foldable phone. When the phone is open, the left half is your workout log and the right half shows whatever you need at that moment. An Apple Watch app lets you tick sets and run rest without touching the phone.
 
-**Status: launching free on the App Store as an Apple-platform showcase, with a 30-day kill review.** The App Clip for shared routines ([#97](https://github.com/SaiNissankula/LiftLog/issues/97)) is the last feature. After launch I run one month of small paid ads as a learning exercise, then decide at launch + 30 days ([plan](#launch-plan-and-kill-criteria)).
+**Status: submitted to the App Store as a free Apple-platform showcase, with a 30-day kill review.** 0.2.0 (build 347700343387), with the App Clip, went to App Review on December 6, 2026. It's Waiting for Review, set to manual release. The App Clip for shared routines ([#97](https://github.com/SaiNissankula/LiftLog/issues/97), [#108](https://github.com/SaiNissankula/LiftLog/pull/108)) shipped as the last feature. After release I run one month of small paid ads as a learning exercise, then decide at release + 30 days ([plan](#launch-plan-and-kill-criteria)).
 
 ## Launch plan and kill criteria
 
@@ -19,11 +19,11 @@ The market is the other reason. Hevy's free tier, Strong, Boostcamp and others a
 
 Building is now table stakes; distribution is the job. Paid installs in Health & Fitness cost more than a sale would net, and growing without ads needs a loop, like sharing or coaches, that only real user testing could prove. My research was also based on app reviews, which is a self-selected sample that skews negative. And skipping accounts in favor of iCloud was a deliberate tradeoff (no ops cost, no sign-up), not something I proved users prefer.
 
-So before launch I fixed only the bugs that could make your data wrong, so the app is trustworthy to try. The App Clip ([#97](https://github.com/SaiNissankula/LiftLog/issues/97)) is the cheapest test of the sharing loop: a friend taps a shared routine in iMessage and runs it, with rest timers and a summary, without installing anything.
+So before launch I fixed only the bugs that could make your data wrong, so the app is trustworthy to try. The App Clip ([#97](https://github.com/SaiNissankula/LiftLog/issues/97)), shipped in 0.2.0, is the cheapest test of the sharing loop: a friend taps a shared routine in iMessage and runs it, with rest timers and a summary, without installing anything.
 
 What's next for me: running the same loop on problems that have a paying customer and messy real-world systems.
 
-**[Roadmap](ROADMAP.md)**: what shipped, how I prioritized it, the final experiment, and the future ideas I'd pick up if I came back. None of those ideas are commitments.
+**[Roadmap](ROADMAP.md)**: what shipped, how I prioritized it, the App Clip as the last feature, and the future ideas I'd pick up if I came back. None of those ideas are commitments.
 
 **[Project board](https://github.com/users/SaiNissankula/projects/1)**: the live tracker of what's active, logged, parked and shipped, grouped by the job each item serves. `scripts/tracker/sync_tracker.py` turns it into a Markdown snapshot.
 
@@ -242,6 +242,8 @@ So the real job is distribution, and the math is unforgiving. A one-time $2.99 s
 
 ### Business model hypothesis (unvalidated)
 
+*This is the earlier plan, kept for the record. The [launch plan and kill criteria](#launch-plan-and-kill-criteria) replaced it.*
+
 **The growth loop is program sharing.** Lifters already send each other programs, and coaches send them to clients. LiftLog shares a program through iMessage, so every send is a chance to reach someone new.
 
 1. **An App Clip from the shared link.** The receiver taps the link and logs that one workout with no install. The data hands off to the full app through an app group if they install. It's scoped to exactly that, because App Clips have a size cap, have their data cleared, and can't use HealthKit.
@@ -256,7 +258,7 @@ None of this is tested. It replaces the one-time $2.99 plan if the TestFlight nu
 
 ## Status
 
-Launching free on the App Store, with the App Clip for shared routines (#97) as the last feature and a kill review 30 days after launch (see [Launch plan and kill criteria](#launch-plan-and-kill-criteria)). I use it for my own training on an iPhone Duo with an Apple Watch. [docs/STATUS.md](docs/STATUS.md) lists what's tested, what's only been checked by hand, and the known gaps.
+0.2.0 (build 347700343387), with the App Clip, went to App Review on December 6, 2026. It's Waiting for Review, set to manual release. The App Clip for shared routines (#97) shipped with it as the last feature, and the kill review comes 30 days after release (see [Launch plan and kill criteria](#launch-plan-and-kill-criteria)). I use it for my own training on an iPhone Duo with an Apple Watch. [docs/STATUS.md](docs/STATUS.md) lists what's tested, what's only been checked by hand, and the known gaps.
 
 <p>
   <img src="docs/appstore/log.png" width="180" alt="Regular iPhone: the workout log">

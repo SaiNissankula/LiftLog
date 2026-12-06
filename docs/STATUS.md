@@ -4,7 +4,7 @@ Last updated December 6, 2026.
 
 ## Summary
 
-**LiftLog is launching free on the App Store as an Apple-platform showcase, with a kill review 30 days after launch.** It's an exploratory project: it runs on my iPhone and Apple Watch Ultra, the Mac app builds routines and programs, and all three sync through iCloud. A TestFlight build exists. A free public iPhone release is next, with the App Clip for shared routines (#97) as the last feature ([plan](../README.md#launch-plan-and-kill-criteria)). The last work was fixing the bugs that could make logged data wrong: Tick logging a set that isn't on screen, and a mid-workout rest change rewriting the exercise default (#87). Apart from the App Clip, nothing else is planned; the open issues and the [roadmap](../ROADMAP.md) are future ideas, not commitments.
+**LiftLog is submitted to the App Store as a free Apple-platform showcase, with a kill review 30 days after release.** It's an exploratory project: it runs on my iPhone and Apple Watch Ultra, the Mac app builds routines and programs, and all three sync through iCloud. 0.2.0 (build 347700343387), with the App Clip, went to App Review on December 6, 2026. It's Waiting for Review, set to manual release ([plan](../README.md#launch-plan-and-kill-criteria)). The App Clip for shared routines (#97) shipped in it as the last feature. Before that I fixed the bugs that could make logged data wrong: Tick logging a set that isn't on screen, and a mid-workout rest change rewriting the exercise default (#87). Nothing else is planned; the open issues and the [roadmap](../ROADMAP.md) are future ideas, not commitments.
 
 ## Features
 
@@ -46,7 +46,7 @@ swift test
 
 ## Release
 
-The CloudKit schema is deployed to Production (#23). CI uploads TestFlight builds for changes to shipped inputs, with separate iPhone and Mac versions. The [App Store submission kit](app-store.md) covers the public iPhone release.
+The CloudKit schema is deployed to Production (#23). CI uploads TestFlight builds for changes to shipped inputs, with separate iPhone and Mac versions. Version 0.2.0 (build 347700343387) is in App Review with manual release. The [App Store submission kit](app-store.md) records what was submitted.
 
 ## Known gaps
 
