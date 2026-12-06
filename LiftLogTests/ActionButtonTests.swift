@@ -79,6 +79,17 @@ struct ActionButtonTests {
         guard case .allDone = session.actionButtonPress() else { Issue.record("nothing to tick"); return }
     }
 
+    @Test func idleWatchStateNamesTheNextRoutine() throws {
+        let ctx = try TestStore.context()
+        let ex = TestStore.exercise("Bench", .barbell, in: ctx, bar: 45)
+        _ = routine("Push", ex, created: 1, in: ctx)
+        let session = WorkoutSession(context: ctx)
+        #expect(session.watchState.upNext == "Push", "complications show it when idle")
+        _ = session.actionButtonPress()
+        #expect(session.watchState.active)
+        #expect(session.watchState.upNext == nil)
+    }
+
     @Test func watchPressCommandRoundTrips() throws {
         let decoded = WatchCommand.decode(WatchCommand.press.encoded())
         guard case .press = decoded else { Issue.record("press didn't decode"); return }
