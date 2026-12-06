@@ -174,9 +174,11 @@ Mac/              Mac routine builder (see Mac/README.md)
 LiftLogWatch/     Apple Watch app
 LiftLogWatchWidgets/  Watch complications
 LiftLogWidgets/   Live Activity for the rest timer
+LiftLogMessages/  iMessage extension for sharing programs
 LiftLogTests/     Unit tests (Swift Testing)
 Shared/           Live Activity attributes (app + widget)
 WatchShared/      Phone ↔ watch sync model (app + watch)
+MessagesShared/   Program message bubble (app + Messages extension)
 ```
 
 ### Running it
