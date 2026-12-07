@@ -198,3 +198,17 @@ struct StoreHealthTests {
         SaveReporter.shared.dismiss()
     }
 }
+
+@Suite("Default weight unit")
+struct DefaultUnitTests {
+    @Test func usRegionIsPoundsEvenWithMetricSetting() {
+        #expect(Units.defaultUnit(for: Locale(identifier: "en_US")) == .lb)
+        #expect(Units.defaultUnit(for: Locale(identifier: "en_US@measure=metric")) == .lb)
+    }
+
+    @Test func metricRegionsAreKilograms() {
+        #expect(Units.defaultUnit(for: Locale(identifier: "en_GB")) == .kg)
+        #expect(Units.defaultUnit(for: Locale(identifier: "de_DE")) == .kg)
+        #expect(Units.defaultUnit(for: Locale(identifier: "en_IN")) == .kg)
+    }
+}
