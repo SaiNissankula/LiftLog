@@ -13,7 +13,7 @@ The first public iPhone release is a free download. 0.2.0 (build 347700343387), 
 | Age rating | 4+ |
 | Availability | 174 regions (not China mainland). EU: non-trader. |
 | App Privacy | Set in App Store Connect: **Data Not Collected**. Policy: https://sainissankula.github.io/privacy/ |
-| Screenshots | Submitted: iPhone 6.3" at 1206 × 2622 (5), iPhone Duo (2, [inner and outer](appstore/duo/)), Apple Watch (2, [captures](appstore/watch/)) and iMessage (1). |
+| Screenshots | Submitted: iPhone 6.3" at 1206 × 2622 (5), iPhone Duo (2, [inner and outer](appstore/duo/)), Apple Watch (2, [captures](appstore/watch/)) and iMessage (1). 0.3.0 adds iPad 13" at 2752 × 2064 (5, [captures](appstore/ipad/)) and standalone watch screens at 422 × 514. |
 | App Clip card | 1800 × 1200 header image |
 
 ## Listing copy
