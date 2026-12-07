@@ -24,9 +24,6 @@ final class WatchDelegate: NSObject, WKApplicationDelegate {
     }
 }
 
-extension Color {
-    static let liftGreen = Color(red: 0.322, green: 0.780, blue: 0.204)
-}
 
 struct WatchRoot: View {
     @Environment(WatchModel.self) private var model
@@ -34,7 +31,18 @@ struct WatchRoot: View {
     var body: some View {
         NavigationStack {
             Group {
-                if model.state.active {
+                if let summary = model.local?.summary {
+                    SummaryScreen(summary: summary)
+                        .transition(.opacity)
+                } else if model.localActive {
+                    // The watch's own workout: the set screen, and a page to finish it (#26).
+                    TabView {
+                        WorkoutRemote()
+                        EndWorkoutPage()
+                    }
+                    .tabViewStyle(.verticalPage)
+                    .transition(.opacity)
+                } else if model.state.active {
                     WorkoutRemote()
                         .transition(.opacity)
                 } else if let next = model.state.upNext {
@@ -60,6 +68,13 @@ struct WatchRoot: View {
                             .tint(.liftGreen)
                             .foregroundStyle(.black)
                             .buttonStyle(.borderedProminent)
+                            if model.local?.routines.isEmpty == false {
+                                NavigationLink {
+                                    RoutinePicker()
+                                } label: {
+                                    Text("Other routine").frame(maxWidth: .infinity)
+                                }
+                            }
                             Text("Or press the Action button")
                                 .font(.caption2).foregroundStyle(.secondary)
                                 .frame(maxWidth: .infinity)
@@ -67,22 +82,32 @@ struct WatchRoot: View {
                     }
                     .transition(.opacity)
                 } else {
+                    ScrollView {
                     VStack(spacing: 8) {
                         Image(systemName: "dumbbell.fill")
                             .font(.title)
                             .foregroundStyle(Color.liftGreen)
-                        Text("Start a workout on your phone")
+                        Text("No routines on your watch yet")
                             .multilineTextAlignment(.center)
                             .font(.headline)
-                        Text("Sets, rest and heart rate show up here.")
+                        Text("Routines sync from LiftLog on your iPhone or Mac through iCloud. Or start an empty workout and add exercises here.")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
+                        if model.local != nil {
+                            Button("Empty workout") { model.startLocalEmpty() }
+                                .font(.footnote)
+                        }
+                    }
                     }
                     .transition(.opacity)
                 }
             }
             .animation(.snappy(duration: 0.22), value: model.state.active)
+            .animation(.snappy(duration: 0.22), value: model.local?.summary)
+            #if DEBUG
+            .task { WatchDemo.loadIfRequested(model) }
+            #endif
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     if let hr = model.heartRate {
@@ -115,11 +140,21 @@ struct WorkoutRemote: View {
                     Image(systemName: "checkmark.seal.fill")
                         .font(.largeTitle)
                         .foregroundStyle(Color.liftGreen)
-                    Text("All sets done")
+                    Text(st.totalSets == 0 ? "No exercises yet" : "All sets done")
                         .font(.headline)
-                    Text("Finish on your phone")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    if model.localActive {
+                        if st.totalSets > 0 {
+                            Button("Add a set") { model.addSetLocal() }
+                                .font(.footnote)
+                        }
+                        NavigationLink("Add exercise") { ExercisePicker() }
+                            .font(.footnote)
+                        if st.totalSets > 0 { FinishButton() }
+                    } else {
+                        Text("Finish on your phone")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
         }
@@ -131,6 +166,8 @@ struct WorkoutRemote: View {
 struct SetRemote: View {
     @Environment(WatchModel.self) private var model
     let state: WatchState
+    /// The crown turns the weight of the watch's own workout (#26).
+    @State private var crown: Double = 0
 
     var body: some View {
         VStack(spacing: 4) {
@@ -139,9 +176,11 @@ struct SetRemote: View {
                     .font(.headline)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                Text(state.setTitle)
+                Text([state.setTitle, state.lastTime].compactMap { $0 }.joined(separator: " · "))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
             HStack(spacing: 4) {
                 stepper(value: "\(state.weightText)", unit: state.unit,
@@ -149,6 +188,15 @@ struct SetRemote: View {
                 Text("×").foregroundStyle(.secondary)
                 stepper(value: "\(state.reps)", unit: state.repsUnit ?? "reps",
                         minus: .adjustReps(-1), plus: .adjustReps(1))
+            }
+            if model.localActive {
+                HStack(spacing: 6) {
+                    Button(state.rpe.map { "RPE \(RPE.format($0))" } ?? "RPE") { model.cycleRPELocal() }
+                    Button("+ set") { model.addSetLocal() }
+                }
+                .font(.caption2.weight(.semibold))
+                .buttonStyle(.bordered)
+                .controlSize(.mini)
             }
             Button {
                 model.send(.tick)
@@ -163,6 +211,15 @@ struct SetRemote: View {
             Text("\(state.doneSets)/\(state.totalSets) sets")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
+        }
+        .focusable(model.localActive)
+        .digitalCrownRotation($crown, from: 0, through: 2000, by: state.weightStep ?? 5,
+                              sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
+        .onChange(of: state.setUID, initial: true) { crown = state.weight }
+        .onChange(of: state.weight) { _, w in if abs(w - crown) > 0.001 { crown = w } }
+        .onChange(of: crown) { _, value in
+            guard model.localActive, abs(value - state.weight) > 0.001 else { return }
+            model.setWeightLocal(value)
         }
     }
 
@@ -234,5 +291,132 @@ struct RestRemote: View {
             .font(.caption.weight(.semibold))
             .buttonStyle(.bordered)
         }
+    }
+}
+
+/// Pick any routine, or an empty workout, to start on the watch (#26).
+struct RoutinePicker: View {
+    @Environment(WatchModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        List {
+            if let routines = model.local?.routines {
+                ForEach(routines) { r in
+                    Button(r.name) {
+                        model.startLocal(r)
+                        dismiss()
+                    }
+                }
+            }
+            Button {
+                model.startLocalEmpty()
+                dismiss()
+            } label: {
+                Text("Empty workout").foregroundStyle(Color.liftGreen)
+            }
+        }
+        .navigationTitle("Start")
+    }
+}
+
+/// Swipe up from the set screen: finish or discard the watch's own workout. Both need a second
+/// tap, inline, never a popup.
+struct EndWorkoutPage: View {
+    @Environment(WatchModel.self) private var model
+    @State private var confirmDiscard = false
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Text(model.state.workoutName).font(.headline).lineLimit(1)
+            if let start = model.state.startedAt {
+                Text(start, style: .timer).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            }
+            FinishButton()
+            NavigationLink("Add exercise") { ExercisePicker() }
+                .font(.footnote)
+            Button(confirmDiscard ? "Tap again to discard" : "Discard") {
+                if confirmDiscard { model.discardLocal() } else { confirmDiscard = true }
+            }
+            .font(.footnote)
+            .foregroundStyle(confirmDiscard ? .red : .secondary)
+        }
+        .task(id: confirmDiscard) {
+            guard confirmDiscard else { return }
+            try? await Task.sleep(for: .seconds(3))
+            confirmDiscard = false
+        }
+    }
+}
+
+struct FinishButton: View {
+    @Environment(WatchModel.self) private var model
+    @State private var confirm = false
+
+    var body: some View {
+        Button {
+            if confirm { model.finishLocal() } else { confirm = true }
+        } label: {
+            Text(confirm ? "Tap again to finish" : "Finish")
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(.liftGreen)
+        .foregroundStyle(.black)
+        .task(id: confirm) {
+            guard confirm else { return }
+            try? await Task.sleep(for: .seconds(3))
+            confirm = false
+        }
+    }
+}
+
+/// After finishing on the watch.
+struct SummaryScreen: View {
+    @Environment(WatchModel.self) private var model
+    let summary: WatchSummary
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("\(summary.name) done").font(.headline)
+                Text(([Duration.seconds(summary.duration).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated)),
+                       "\(summary.sets) sets"] + (summary.calories.map { ["\(Int($0)) kcal"] } ?? []))
+                    .joined(separator: " · "))
+                    .font(.caption).foregroundStyle(.secondary)
+                ForEach(summary.prs, id: \.self) { pr in
+                    Label(pr, systemImage: "trophy.fill").font(.caption).foregroundStyle(.yellow)
+                }
+                if let hr = summary.avgHeartRate {
+                    Label("Avg \(Int(hr))", systemImage: "heart.fill").font(.caption).foregroundStyle(.red)
+                }
+                Text("Saved on your watch. It syncs through iCloud.")
+                    .font(.caption2).foregroundStyle(.secondary)
+                    .padding(.top, 4)
+                Button("Done") { model.local?.summary = nil }
+                    .frame(maxWidth: .infinity)
+            }
+        }
+    }
+}
+
+/// Add an exercise to the watch's own workout, from the library (#26).
+struct ExercisePicker: View {
+    @Environment(WatchModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    var body: some View {
+        let all = model.local?.exercises ?? []
+        let shown = query.isEmpty ? all : all.filter { $0.name.localizedCaseInsensitiveContains(query) }
+        List(shown) { e in
+            Button(e.name) {
+                model.addExerciseLocal(e)
+                dismiss()
+            }
+        }
+        .searchable(text: $query)
+        .navigationTitle("Add")
     }
 }

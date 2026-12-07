@@ -121,6 +121,8 @@ public enum UnitSync {
 public enum StoreMaintenance {
     /// Everything, in order. Run at launch and after each sync from iCloud.
     public static func run(_ context: ModelContext) {
+        // Before the uid repair, which would otherwise split a phone/watch pair of one workout.
+        dropHandedOffCopies(context)
         fixDuplicateUIDs(context)
         SeedData.assignSeedKeys(context)
         mergeDuplicateBuiltIns(context)

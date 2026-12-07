@@ -1,17 +1,32 @@
 import Foundation
 @preconcurrency import HealthKit
+import Observation
+import SwiftData
+import SwiftUI
 import WatchConnectivity
 
 /// Keeps the watch in step with the workout on the phone, and runs the watch's commands.
+@Observable
 final class PhoneSync: NSObject, WCSessionDelegate {
     static let shared = PhoneSync()
 
     /// Runs a command from the watch. Set by the app once the workout session exists.
-    var onCommand: ((WatchEnvelope) -> Void)?
-    private var last: WatchState?
-    private let health = HKHealthStore()
+    @ObservationIgnored var onCommand: ((WatchEnvelope) -> Void)?
+    @ObservationIgnored private var last: WatchState?
+    @ObservationIgnored private let health = HKHealthStore()
+    /// A workout the watch started and is running on its own (#26). Drives the take-over bar.
+    private(set) var watchWorkout: WatchWorkoutStatus?
+    private(set) var takingOver = false
+    /// Why the last take-over didn't happen, shown in the bar.
+    private(set) var takeoverProblem: String?
 
     func activate() {
+        #if DEBUG
+        // Simulator check of the take-over bar (#26).
+        if ProcessInfo.processInfo.arguments.contains("-watchBar") {
+            watchWorkout = WatchWorkoutStatus(uid: "demo", name: "Pull A", startedAt: Date(timeIntervalSinceNow: -872), setsDone: 6)
+        }
+        #endif
         guard WCSession.isSupported() else { return }
         WCSession.default.delegate = self
         WCSession.default.activate()
@@ -62,9 +77,65 @@ final class PhoneSync: NSObject, WCSessionDelegate {
     // MARK: WCSessionDelegate
 
     nonisolated func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState, error: Error?) {
+        let status = Self.watchStatus(session.receivedApplicationContext)
         Task { @MainActor in
             if let last = self.last { self.push(last) }
+            if let status { self.setWatchStatus(status) }
         }
+    }
+
+    nonisolated func session(_ session: WCSession, didReceiveApplicationContext ctx: [String: Any]) {
+        guard let status = Self.watchStatus(ctx) else { return }
+        Task { @MainActor in self.setWatchStatus(status) }
+    }
+
+    /// The watch's application context says whether it is running a workout of its own. Nil when
+    /// the context doesn't say (an older watch build).
+    nonisolated private static func watchStatus(_ ctx: [String: Any]) -> WatchWorkoutStatus?? {
+        guard ctx["watchWorkout"] != nil || ctx["watchIdle"] != nil else { return nil }
+        return .some((ctx["watchWorkout"] as? Data).flatMap { try? JSONDecoder().decode(WatchWorkoutStatus.self, from: $0) })
+    }
+
+    private func setWatchStatus(_ status: WatchWorkoutStatus?) {
+        if status != watchWorkout {
+            withAnimation(.snappy) { watchWorkout = status }
+        }
+        if status == nil { takeoverProblem = nil }
+    }
+
+    // MARK: Take over a watch workout (#26)
+
+    /// Asks the watch for its workout, builds it here and makes the phone the primary device, as
+    /// if it had started here. The watch goes back to being a remote.
+    func takeOver(context: ModelContext, session: WorkoutSession) {
+        guard !takingOver else { return }
+        let s = WCSession.default
+        guard s.activationState == .activated, s.isReachable else {
+            takeoverProblem = "Can't reach your watch. Open LiftLog on it and try again."
+            return
+        }
+        takingOver = true
+        takeoverProblem = nil
+        s.sendMessage(["takeover": true], replyHandler: { reply in
+            let snap = WatchWorkoutSnapshot.decode(reply)
+            Task { @MainActor in
+                self.takingOver = false
+                guard let snap else {
+                    self.takeoverProblem = "The watch has no workout to hand over."
+                    withAnimation(.snappy) { self.watchWorkout = nil }
+                    return
+                }
+                let w = snap.apply(to: context)
+                context.saveOrReport("this workout")
+                session.adopt(w, restStartedAt: snap.restStartedAt, restEndsAt: snap.restEndsAt)
+                withAnimation(.snappy) { self.watchWorkout = nil }
+            }
+        }, errorHandler: { _ in
+            Task { @MainActor in
+                self.takingOver = false
+                self.takeoverProblem = "Can't reach your watch. Open LiftLog on it and try again."
+            }
+        })
     }
 
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}
@@ -172,6 +243,55 @@ extension WorkoutSession {
                 s.weight = max(0, s.weight + Double(d) * Units.current.smallestJump)
                 context.saveOrReport()
             }
+        }
+    }
+}
+
+/// "Pull A running on watch · Make phone primary". Pinned above every tab while the watch runs a
+/// workout of its own (#26). Inline, never a popup; the watch shows no prompt (Sai, Dec 7).
+struct WatchWorkoutBar: View {
+    @Environment(\.modelContext) private var context
+    @Environment(WorkoutSession.self) private var session
+    private let sync = PhoneSync.shared
+
+    var body: some View {
+        if !session.isActive, let w = sync.watchWorkout {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 10) {
+                    Image(systemName: "applewatch").foregroundStyle(Color.liftGreen)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("\(w.name) running on watch").font(.subheadline.weight(.semibold))
+                        HStack(spacing: 4) {
+                            Text(w.startedAt, style: .timer).monospacedDigit()
+                            Text("· \(w.setsDone) \(w.setsDone == 1 ? "set" : "sets") logged there")
+                        }
+                        .font(.caption).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Button {
+                        Feedback.tap()
+                        sync.takeOver(context: context, session: session)
+                    } label: {
+                        if sync.takingOver {
+                            ProgressView().frame(minWidth: 120)
+                        } else {
+                            Text("Make phone primary").font(.footnote.weight(.semibold)).lineLimit(1)
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.liftGreen)
+                    .foregroundStyle(.black)
+                    .disabled(sync.takingOver)
+                    .fixedSize()
+                }
+                if let problem = sync.takeoverProblem {
+                    Text(problem).font(.caption).foregroundStyle(.orange)
+                }
+            }
+            .padding(.horizontal, 16).padding(.vertical, 10)
+            .background(Color.liftGreen.opacity(0.12))
+            .transition(.move(edge: .top).combined(with: .opacity))
+            .accessibilityElement(children: .contain)
         }
     }
 }

@@ -214,6 +214,10 @@ public final class Workout {
     public var countsForProgram: Bool = false
     /// The unit this workout's weights and distances are in. Nil means lb (everything before #65).
     public var unitRaw: String?
+    /// Which device runs this workout while it's open (#26). Nil: the phone (or the device that
+    /// made it). "watch": started on the watch, which owns it until the phone takes over.
+    /// "handedOff": the watch's own copy after the phone took over; a duplicate to drop.
+    public var runningOn: String?
     @Relationship(deleteRule: .cascade, inverse: \WorkoutExercise.workout)
     public var exercises: [WorkoutExercise]? = []
 

@@ -45,25 +45,8 @@ extension WorkoutSession {
         }
     }
 
-    /// The active program's next workout, when it has exercises.
-    func upNextSlot() -> ProgramSlot? {
-        guard let slot = Program.active(in: context)?.nextWorkout,
-              !(slot.routine?.orderedItems.isEmpty ?? true) else { return nil }
-        return slot
-    }
-
-    /// With a program: its next workout. Without one, routines run in rotation: the one after the
-    /// routine you did last, in the order the home screen lists them. The first routine if you
-    /// haven't done any yet; nil if none have exercises.
-    func upNextRoutine() -> Routine? {
-        if let routine = upNextSlot()?.routine { return routine }
-        let all = (try? context.fetch(FetchDescriptor<Routine>(sortBy: [SortDescriptor(\.createdAt)]))) ?? []
-        let usable = all.filter { !$0.orderedItems.isEmpty }
-        guard let last = usable.filter({ $0.lastPerformed != nil })
-                .max(by: { $0.lastPerformed! < $1.lastPerformed! }),
-              let i = usable.firstIndex(where: { $0 === last }) else { return usable.first }
-        return usable[(i + 1) % usable.count]
-    }
+    func upNextSlot() -> ProgramSlot? { WorkoutEngine.upNextSlot(in: context) }
+    func upNextRoutine() -> Routine? { WorkoutEngine.upNextRoutine(in: context) }
 }
 
 struct NextSetIntent: AppIntent {
