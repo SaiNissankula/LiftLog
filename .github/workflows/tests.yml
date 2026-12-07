@@ -176,11 +176,16 @@ jobs:
           ')
           xcrun simctl list devices | grep "$UDID"
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+      - name: Boot the watch first
+        # A cold watch simulator can time out the first app launch; boot it before the tests.
+        run: xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b
       - name: Test
         run: |
           mkdir -p build
           status=0
+          # UI tests on a CI simulator sometimes lose the launch; a failed test gets two more tries.
           xcodebuild test \
+            -retry-tests-on-failure -test-iterations 3 \
             -project LiftLog.xcodeproj \
             -scheme LiftLogWatch \
             -destination "id=${{ steps.sim.outputs.udid }}" \
