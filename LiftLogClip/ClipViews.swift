@@ -1,4 +1,5 @@
 import StoreKit
+import SwiftData
 import SwiftUI
 
 /// Workout running: the full app's workout screen. Otherwise the clip's own short flow.
@@ -124,6 +125,8 @@ struct RoutinePicker: View {
 struct StartCard: View {
     @Environment(ClipModel.self) private var clip
     @Environment(WorkoutSession.self) private var session
+    @Environment(\.modelContext) private var context
+    @AppStorage("unit") private var unit: WeightUnit = .lb
     let shared: SharedProgram
     let routine: Int
 
@@ -151,6 +154,18 @@ struct StartCard: View {
                 .padding(.top, 8)
                 Text("Logs right here, no install. Get LiftLog after and this workout comes with you.")
                     .font(.footnote).foregroundStyle(.secondary)
+                // No settings screen in the clip: pick lb or kg before starting.
+                Picker("Weights in", selection: Binding(get: { unit }, set: { new in
+                    guard new != unit else { return }
+                    Feedback.tap()
+                    UnitSync.choose(new, in: context)
+                })) {
+                    ForEach(WeightUnit.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .frame(maxWidth: 160)
+                .accessibilityLabel("Weight unit")
+                .padding(.top, 4)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         } right: {

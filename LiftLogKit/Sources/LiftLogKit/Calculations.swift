@@ -52,6 +52,14 @@ public nonisolated enum Units: Sendable {
         WeightUnit(rawValue: UserDefaults.standard.string(forKey: "unit") ?? "lb") ?? .lb
     }
     public static var symbol: String { current.rawValue }
+
+    /// First-run unit for a device with no setting yet (the App Clip): lb in the US, or wherever
+    /// the region's measurement system is US customary; kg elsewhere. Region wins over the
+    /// Measurement System setting, since a US lifter with metric temperatures still loads lb plates.
+    public static func defaultUnit(for locale: Locale) -> WeightUnit {
+        if locale.region == .unitedStates || locale.measurementSystem == .us { return .lb }
+        return .kg
+    }
     /// Carries follow the weight unit: yards with lb, meters with kg.
     public static var distanceSymbol: String { current == .lb ? "yd" : "m" }
     public static var distanceStep: Double { 5 }

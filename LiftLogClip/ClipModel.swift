@@ -130,11 +130,10 @@ final class ClipModel {
 
     // MARK: - Units
 
-    /// No settings screen in the clip: weights follow the region (kg unless the US system).
+    /// First launch: weights follow the region (lb in the US). The start card can switch it.
     static func chooseDefaultUnit() {
         guard UserDefaults.standard.string(forKey: "unit") == nil else { return }
-        let metric = Locale.current.measurementSystem != .us
-        UserDefaults.standard.set(metric ? WeightUnit.kg.rawValue : WeightUnit.lb.rawValue, forKey: "unit")
+        UserDefaults.standard.set(Units.defaultUnit(for: .current).rawValue, forKey: "unit")
     }
 }
 
