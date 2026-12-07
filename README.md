@@ -27,7 +27,7 @@ What's next for me: running the same loop on problems that have a paying custome
 
 **[Project board](https://github.com/users/SaiNissankula/projects/1)**: the live tracker of what's active, logged, parked and shipped, grouped by the job each item serves. `scripts/tracker/sync_tracker.py` turns it into a Markdown snapshot.
 
-**[Releases](https://github.com/SaiNissankula/LiftLog/releases)** and the **[changelog](CHANGELOG.md)**: every TestFlight build is tagged with notes, per app (iOS, macOS, tvOS). To report a bug or help out, see [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) and the [code of conduct](CODE_OF_CONDUCT.md). The code is under the [MIT License](LICENSE); the LiftLog name and App Store listing are not.
+**[Releases](https://github.com/SaiNissankula/LiftLog/releases)** and the **[changelog](CHANGELOG.md)**: every TestFlight build is tagged with notes, per app (iOS, macOS, tvOS). To report a bug or help out, see [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md) and the [code of conduct](CODE_OF_CONDUCT.md). LiftLog is released under the [MIT License](LICENSE).
 
 <p>
   <img src="docs/screenshots/duo-open-resting.png" width="560" alt="Open and held wide: the log on the left, the rest timer on the right">
