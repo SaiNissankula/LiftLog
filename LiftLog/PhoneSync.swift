@@ -91,12 +91,12 @@ final class PhoneSync: NSObject, WCSessionDelegate {
 
     /// The watch's application context says whether it is running a workout of its own. Nil when
     /// the context doesn't say (an older watch build).
-    nonisolated private static func watchStatus(_ ctx: [String: Any]) -> WatchWorkoutStatus?? {
+    nonisolated static func watchStatus(_ ctx: [String: Any]) -> WatchWorkoutStatus?? {
         guard ctx["watchWorkout"] != nil || ctx["watchIdle"] != nil else { return nil }
         return .some((ctx["watchWorkout"] as? Data).flatMap { try? JSONDecoder().decode(WatchWorkoutStatus.self, from: $0) })
     }
 
-    private func setWatchStatus(_ status: WatchWorkoutStatus?) {
+    func setWatchStatus(_ status: WatchWorkoutStatus?) {
         if status != watchWorkout {
             withAnimation(.snappy) { watchWorkout = status }
         }
@@ -120,15 +120,7 @@ final class PhoneSync: NSObject, WCSessionDelegate {
             let snap = WatchWorkoutSnapshot.decode(reply)
             Task { @MainActor in
                 self.takingOver = false
-                guard let snap else {
-                    self.takeoverProblem = "The watch has no workout to hand over."
-                    withAnimation(.snappy) { self.watchWorkout = nil }
-                    return
-                }
-                let w = snap.apply(to: context)
-                context.saveOrReport("this workout")
-                session.adopt(w, restStartedAt: snap.restStartedAt, restEndsAt: snap.restEndsAt)
-                withAnimation(.snappy) { self.watchWorkout = nil }
+                self.finishTakeOver(snap, context: context, session: session)
             }
         }, errorHandler: { _ in
             Task { @MainActor in
@@ -136,6 +128,19 @@ final class PhoneSync: NSObject, WCSessionDelegate {
                 self.takeoverProblem = "Can't reach your watch. Open LiftLog on it and try again."
             }
         })
+    }
+
+    /// The watch's answer: build its workout here and make it the phone's own, or say why not.
+    func finishTakeOver(_ snap: WatchWorkoutSnapshot?, context: ModelContext, session: WorkoutSession) {
+        guard let snap else {
+            takeoverProblem = "The watch has no workout to hand over."
+            withAnimation(.snappy) { watchWorkout = nil }
+            return
+        }
+        let w = snap.apply(to: context)
+        context.saveOrReport("this workout")
+        session.adopt(w, restStartedAt: snap.restStartedAt, restEndsAt: snap.restEndsAt)
+        withAnimation(.snappy) { watchWorkout = nil }
     }
 
     nonisolated func sessionDidBecomeInactive(_ session: WCSession) {}

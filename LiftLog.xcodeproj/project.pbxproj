@@ -57,6 +57,13 @@
 			remoteGlobalIDString = A10000000000000000540007;
 			remoteInfo = LiftLogClip;
 		};
+		A10000000000000000990001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000500001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000540003;
+			remoteInfo = LiftLogWatch;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -124,6 +131,7 @@
 		A1000000000000000046000E /* LiftLogClip.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LiftLogClip.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1000000000000000046000F /* LiftLogClip-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "LiftLogClip-Info.plist"; sourceTree = "<group>"; };
 		A10000000000000000460010 /* LiftLogClip.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = LiftLogClip.entitlements; sourceTree = "<group>"; };
+		A10000000000000000990003 /* LiftLogWatchUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LiftLogWatchUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -207,6 +215,11 @@
 			path = LiftLogClip;
 			sourceTree = "<group>";
 		};
+		A10000000000000000990004 /* LiftLogWatchUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = LiftLogWatchUITests;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -259,6 +272,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000990005 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -275,6 +295,7 @@
 				A10000000000000000530005 /* LiftLogWatch */,
 				A10000000000000000470003 /* Config */,
 				A10000000000000000530006 /* LiftLogTests */,
+				A10000000000000000990004 /* LiftLogWatchUITests */,
 				A10000000000000000530007 /* LiftLogKit */,
 				A10000000000000000470002 /* Products */,
 			);
@@ -290,6 +311,7 @@
 				A10000000000000000460004 /* LiftLogWatch.app */,
 				A10000000000000000460009 /* LiftLogWatchWidgets.appex */,
 				A10000000000000000460008 /* LiftLogTests.xctest */,
+				A10000000000000000990003 /* LiftLogWatchUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -475,6 +497,27 @@
 			productReference = A1000000000000000046000E /* LiftLogClip.app */;
 			productType = "com.apple.product-type.application.on-demand-install-capable";
 		};
+		A10000000000000000990008 /* LiftLogWatchUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000990009 /* Build configuration list for PBXNativeTarget "LiftLogWatchUITests" */;
+			buildPhases = (
+				A10000000000000000990006 /* Sources */,
+				A10000000000000000990005 /* Frameworks */,
+				A10000000000000000990007 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A10000000000000000990002 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000990004 /* LiftLogWatchUITests */,
+			);
+			name = LiftLogWatchUITests;
+			productName = LiftLogWatchUITests;
+			productReference = A10000000000000000990003 /* LiftLogWatchUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -500,6 +543,10 @@
 					A10000000000000000540004 = {
 						CreatedOnToolsVersion = 27.2;
 						TestTargetID = A10000000000000000540001;
+					};
+					A10000000000000000990008 = {
+						CreatedOnToolsVersion = 27.2;
+						TestTargetID = A10000000000000000540003;
 					};
 					A10000000000000000540006 = {
 						CreatedOnToolsVersion = 27.2;
@@ -530,6 +577,7 @@
 				A10000000000000000540003 /* LiftLogWatch */,
 				A10000000000000000540005 /* LiftLogWatchWidgets */,
 				A10000000000000000540004 /* LiftLogTests */,
+				A10000000000000000990008 /* LiftLogWatchUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -578,6 +626,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A1000000000000000052000E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000990007 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -636,6 +691,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000990006 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -668,6 +730,11 @@
 			isa = PBXTargetDependency;
 			target = A10000000000000000540007 /* LiftLogClip */;
 			targetProxy = A10000000000000000430006 /* PBXContainerItemProxy */;
+		};
+		A10000000000000000990002 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000540003 /* LiftLogWatch */;
+			targetProxy = A10000000000000000990001 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -1158,6 +1225,46 @@
 			};
 			name = Release;
 		};
+		A1000000000000000099000A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = YW7H95RZ79;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sainissankula.liftlog.watchkitapp.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_TARGET_NAME = LiftLogWatch;
+				WATCHOS_DEPLOYMENT_TARGET = 27.0;
+			};
+			name = Debug;
+		};
+		A1000000000000000099000B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = YW7H95RZ79;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.sainissankula.liftlog.watchkitapp.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_TARGET_NAME = LiftLogWatch;
+				WATCHOS_DEPLOYMENT_TARGET = 27.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1229,6 +1336,15 @@
 			buildConfigurations = (
 				A1000000000000000058000F /* Debug */,
 				A10000000000000000580010 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A10000000000000000990009 /* Build configuration list for PBXNativeTarget "LiftLogWatchUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1000000000000000099000A /* Debug */,
+				A1000000000000000099000B /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

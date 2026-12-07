@@ -23,7 +23,7 @@ def targets(paths):
             tv = tv_release = True
         elif path.startswith(("Mac/LiftLogMac/", "Mac/LiftLogMac.xcodeproj/", "Mac/Config/")):
             mac = mac_release = True
-        elif root == "LiftLogTests":
+        elif root in {"LiftLogTests", "LiftLogWatchUITests"}:
             ios = True
         elif root == "LiftLogKit":
             kit = True

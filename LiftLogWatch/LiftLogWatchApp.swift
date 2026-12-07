@@ -176,23 +176,27 @@ struct SetRemote: View {
                     .font(.headline)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
+                    .accessibilityIdentifier("exercise")
                 Text([state.setTitle, state.lastTime].compactMap { $0 }.joined(separator: " · "))
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
+                    .accessibilityIdentifier("setLine")
             }
             HStack(spacing: 4) {
                 stepper(value: "\(state.weightText)", unit: state.unit,
-                        minus: .adjustWeight(-1), plus: .adjustWeight(1))
+                        minus: .adjustWeight(-1), plus: .adjustWeight(1), id: "weight")
                 Text("×").foregroundStyle(.secondary)
                 stepper(value: "\(state.reps)", unit: state.repsUnit ?? "reps",
-                        minus: .adjustReps(-1), plus: .adjustReps(1))
+                        minus: .adjustReps(-1), plus: .adjustReps(1), id: "reps")
             }
             if model.localActive {
                 HStack(spacing: 6) {
                     Button(state.rpe.map { "RPE \(RPE.format($0))" } ?? "RPE") { model.cycleRPELocal() }
+                        .accessibilityIdentifier("rpe")
                     Button("+ set") { model.addSetLocal() }
+                        .accessibilityIdentifier("addSet")
                 }
                 .font(.caption2.weight(.semibold))
                 .buttonStyle(.bordered)
@@ -208,9 +212,11 @@ struct SetRemote: View {
             .buttonStyle(.borderedProminent)
             .tint(.liftGreen)
             .foregroundStyle(.black)
+            .accessibilityIdentifier("tick")
             Text("\(state.doneSets)/\(state.totalSets) sets")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
+                .accessibilityIdentifier("setsDone")
         }
         .focusable(model.localActive)
         .digitalCrownRotation($crown, from: 0, through: 2000, by: state.weightStep ?? 5,
@@ -223,21 +229,24 @@ struct SetRemote: View {
         }
     }
 
-    private func stepper(value: String, unit: String, minus: WatchCommand, plus: WatchCommand) -> some View {
+    private func stepper(value: String, unit: String, minus: WatchCommand, plus: WatchCommand, id: String) -> some View {
         VStack(spacing: 0) {
             Button { model.send(plus) } label: { Image(systemName: "chevron.up") }
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
+                .accessibilityIdentifier("\(id)Up")
             Text(value)
                 .font(.title3.weight(.bold).monospacedDigit())
                 .contentTransition(.numericText())
                 .animation(.snappy, value: value)
+                .accessibilityIdentifier(id)
             Text(unit)
                 .font(.system(size: 10))
                 .foregroundStyle(.secondary)
             Button { model.send(minus) } label: { Image(systemName: "chevron.down") }
                 .buttonStyle(.plain)
                 .foregroundStyle(.secondary)
+                .accessibilityIdentifier("\(id)Down")
         }
         .frame(maxWidth: .infinity)
     }
@@ -269,6 +278,7 @@ struct RestRemote: View {
                     Text(state.restLabel == nil ? "REST" : "SWITCH")
                         .font(.caption2.weight(.heavy))
                         .foregroundStyle(tint)
+                        .accessibilityIdentifier("restLabel")
                     Text(timerInterval: start...end, countsDown: true)
                         .font(.title.weight(.bold).monospacedDigit())
                         .multilineTextAlignment(.center)
@@ -380,11 +390,12 @@ struct SummaryScreen: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 4) {
-                Text("\(summary.name) done").font(.headline)
+                Text("\(summary.name) done").font(.headline).accessibilityIdentifier("summaryTitle")
                 Text(([Duration.seconds(summary.duration).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated)),
                        "\(summary.sets) sets"] + (summary.calories.map { ["\(Int($0)) kcal"] } ?? []))
                     .joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("summaryLine")
                 ForEach(summary.prs, id: \.self) { pr in
                     Label(pr, systemImage: "trophy.fill").font(.caption).foregroundStyle(.yellow)
                 }
