@@ -149,7 +149,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.ios == 'true'
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 20
     outputs:
       passed: ${{ steps.count.outputs.passed }}
       total: ${{ steps.count.outputs.total }}
@@ -163,39 +163,31 @@ jobs:
           echo "Using $XCODE"
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
-      - name: Pick a paired Apple Watch simulator
+      - name: Make a fresh Apple Watch simulator
         id: sim
         run: |
-          # XCTest reaches a watch simulator through its paired iPhone, so pick a watch that has one.
-          read -r WATCH PHONE < <(xcrun simctl list -j | python3 -c '
+          # A new, unpaired watch: the runner's paired watches hang the test runner while it waits
+          # on the iPhone. Standalone watch apps test fine on their own.
+          read -r RUNTIME TYPE < <(xcrun simctl list -j | python3 -c '
           import json, re, sys
           d = json.load(sys.stdin)
-          ver = {}
-          for rt, devs in d["devices"].items():
-              m = re.fullmatch(r".*SimRuntime\.watchOS-(\d+)-(\d+)", rt)
-              for x in devs:
-                  if m and x.get("isAvailable"):
-                      ver[x["udid"]] = tuple(map(int, m.groups()))
-          pairs = [(ver[p["watch"]["udid"]], p["watch"]["udid"], p["phone"]["udid"])
-                   for p in d["pairs"].values() if p["watch"]["udid"] in ver]
-          v, w, ph = max(pairs)
-          print(w, ph)
+          rts = [r for r in d["runtimes"] if r.get("isAvailable") and r["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.watchOS")]
+          rt = max(rts, key=lambda r: tuple(map(int, r["version"].split("."))))
+          types = [t for t in rt.get("supportedDeviceTypes", []) if "Watch" in t["name"]]
+          big = [t for t in types if "Ultra" in t["name"]] or types
+          print(rt["identifier"], big[-1]["identifier"])
           ')
-          xcrun simctl list devices | grep -E "$WATCH|$PHONE"
-          echo "udid=$WATCH" >> "$GITHUB_OUTPUT"
-          echo "phone=$PHONE" >> "$GITHUB_OUTPUT"
-      - name: Boot the iPhone and the watch
-        # A cold pair times out the first app launch ("failed to bless service hub" for the phone).
-        run: |
-          xcrun simctl bootstatus "${{ steps.sim.outputs.phone }}" -b
-          xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b
+          UDID=$(xcrun simctl create "CI Watch" "$TYPE" "$RUNTIME")
+          echo "Created $UDID ($TYPE, $RUNTIME)"
+          xcrun simctl bootstatus "$UDID" -b
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
       - name: Test
         run: |
           mkdir -p build
           status=0
-          # UI tests on a CI simulator sometimes lose the launch; a failed test gets two more tries.
+          # A failed test gets one more try; a hung runner is cut off by the job's 20 minutes.
           xcodebuild test \
-            -retry-tests-on-failure -test-iterations 3 \
+            -retry-tests-on-failure -test-iterations 2 \
             -project LiftLog.xcodeproj \
             -scheme LiftLogWatch \
             -destination "id=${{ steps.sim.outputs.udid }}" \
