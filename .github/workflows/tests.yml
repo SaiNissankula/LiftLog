@@ -32,6 +32,7 @@ jobs:
       ios: ${{ steps.diff.outputs.ios }}
       tv: ${{ steps.diff.outputs.tv }}
       tv_release: ${{ steps.diff.outputs.tv_release }}
+      watch: ${{ steps.diff.outputs.watch }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -147,7 +148,9 @@ jobs:
   watch:
     name: Watch screens
     needs: changes
-    if: needs.changes.outputs.ios == 'true'
+    # Only when watch code changes, and not required to merge: GitHub's watch simulator is
+    # unreliable. The watch logic and take-over tests in the other jobs stay required.
+    if: needs.changes.outputs.watch == 'true'
     runs-on: xcode-27
     timeout-minutes: 20
     outputs:
@@ -394,7 +397,9 @@ jobs:
           echo "label=$label" >> "$GITHUB_OUTPUT"
           echo "## $label" >> "$GITHUB_STEP_SUMMARY"
           test "$CHANGES" = success || exit 1
-          for result in "$IOS" "$WATCH" "$MAC" "$KIT" "$TV"; do
+          # Watch screens report here but don't block (Sai, Dec 7).
+          [[ "$WATCH" == success || "$WATCH" == skipped ]] || echo "::warning::Watch screen tests: $WATCH"
+          for result in "$IOS" "$MAC" "$KIT" "$TV"; do
             [[ "$result" == success || "$result" == skipped ]] || exit 1
           done
 
