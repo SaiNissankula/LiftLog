@@ -32,6 +32,10 @@ nonisolated struct WatchState: Codable, Equatable, Sendable {
     var setUID: String?
     /// The phone's weight step, so the watch's quick preview matches what the phone saves.
     var weightStep: Double?
+    /// RPE on the set up next, when logged (standalone watch workouts, #26).
+    var rpe: Double?
+    /// "last 135 × 8": the same set last session.
+    var lastTime: String?
 
     var isResting: Bool { (restEndsAt ?? .distantPast) > Date() }
 

@@ -103,7 +103,12 @@ struct RootView: View {
                     .transition(.opacity)
             }
         }
-        .safeAreaInset(edge: .top, spacing: 0) { StoreBanner(problem: storeProblem) }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(spacing: 0) {
+                StoreBanner(problem: storeProblem)
+                WatchWorkoutBar()
+            }
+        }
         .animation(.snappy(duration: 0.25), value: session.isActive)
         .onChange(of: session.watchState, initial: true) { _, st in PhoneSync.shared.push(st) }
         .onOpenURL { url in inbox.handle(url: url, workoutActive: session.isActive) }
