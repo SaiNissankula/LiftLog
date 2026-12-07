@@ -12,6 +12,20 @@ enum WatchDemo {
         guard let raw = try? String(contentsOf: file, encoding: .utf8), let local = model.local else { return }
         try? FileManager.default.removeItem(at: file)
         let screen = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        seed(local)
+        guard screen != "idle", !local.isActive else { return }
+        model.startLocal()
+        if screen == "rest" || screen == "done" || screen == "summary" {
+            model.send(.tick)
+        }
+        if screen == "done" || screen == "summary" {
+            while local.tickTarget != nil { local.stopRest(); local.tick() }
+        }
+        if screen == "summary" { model.finishLocal() }
+    }
+
+    /// A "Pull A" routine (row, pulldown, curl, 3 sets each) and last week's session at 135 × 8.
+    static func seed(_ local: WatchWorkout) {
         let context = local.context
         if local.routines.isEmpty {
             SeedData.seedIfNeeded(context)
@@ -36,15 +50,6 @@ enum WatchDemo {
             context.saveOrReport()
             local.stopRest()
         }
-        guard screen != "idle", !local.isActive else { return }
-        model.startLocal()
-        if screen == "rest" || screen == "done" || screen == "summary" {
-            model.send(.tick)
-        }
-        if screen == "done" || screen == "summary" {
-            while local.tickTarget != nil { local.stopRest(); local.tick() }
-        }
-        if screen == "summary" { model.finishLocal() }
     }
 }
 #endif

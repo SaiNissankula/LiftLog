@@ -49,13 +49,29 @@ final class WatchModel: NSObject, WCSessionDelegate {
     @ObservationIgnored private var restTask: Task<Void, Never>?
     @ObservationIgnored private var pendingConfig: HKWorkoutConfiguration?
 
+    /// `-uiTest`: an in-memory store with a sample routine, no iCloud, no phone, no HealthKit.
+    #if DEBUG
+    static let uiTesting = ProcessInfo.processInfo.arguments.contains("-uiTest")
+    #else
+    static let uiTesting = false
+    #endif
+
     override init() {
         #if CLOUDKIT
         let cloud = true
         #else
         let cloud = false
         #endif
-        let (container, problem) = StoreLoader.open(cloud: cloud)
+        var (container, problem) = StoreLoader.open(cloud: cloud)
+        #if DEBUG
+        if Self.uiTesting, let fresh = try? LiftLogStore.container(cloud: false, inMemory: true) {
+            // UI tests start from an empty store with no rest left over from a past run.
+            (container, problem) = (fresh, nil)
+            for key in ["watchRestEndsAt", "watchRestStartedAt", "watchSideRest"] {
+                UserDefaults.standard.removeObject(forKey: key)
+            }
+        }
+        #endif
         if case .cannotOpen = problem {
             self.container = nil
             local = nil
@@ -69,6 +85,12 @@ final class WatchModel: NSObject, WCSessionDelegate {
             local = WatchWorkout(context: container.mainContext)
         }
         super.init()
+        #if DEBUG
+        if Self.uiTesting {
+            if let local { WatchDemo.seed(local) }
+            return
+        }
+        #endif
         if let container = self.container {
             syncObserver = StoreMaintenance.runAfterSyncs(container)
         }
@@ -313,7 +335,7 @@ final class WatchModel: NSObject, WCSessionDelegate {
 
     /// The phone launches the app with a workout configuration via `startWatchApp`.
     func startHealthWorkout(_ config: HKWorkoutConfiguration? = nil) {
-        guard HKHealthStore.isHealthDataAvailable(), workout == nil else { return }
+        guard !Self.uiTesting, HKHealthStore.isHealthDataAvailable(), workout == nil else { return }
         if let config { pendingConfig = config }
         let types: Set<HKSampleType> = [HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned)]
         health.requestAuthorization(toShare: [HKObjectType.workoutType()], read: types) { [weak self] ok, _ in

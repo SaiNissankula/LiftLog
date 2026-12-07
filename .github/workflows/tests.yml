@@ -132,6 +132,73 @@ jobs:
             build/xcodebuild.log
           retention-days: 30
 
+  watch:
+    name: Watch screens
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 30
+    outputs:
+      passed: ${{ steps.count.outputs.passed }}
+      total: ${{ steps.count.outputs.total }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Pick the newest Xcode 27
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+      - name: Pick an Apple Watch simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          d = json.load(sys.stdin)["devices"]
+          rt = lambda k: re.fullmatch(r".*SimRuntime\.watchOS-(\d+)-(\d+)", k)
+          os_ = sorted((k for k in d if rt(k)), key=lambda k: tuple(map(int, rt(k).groups())))
+          watches = [x for k in reversed(os_) for x in d[k] if x["name"].startswith("Apple Watch")]
+          print(watches[0]["udid"])
+          ')
+          xcrun simctl list devices | grep "$UDID"
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+      - name: Test
+        run: |
+          mkdir -p build
+          status=0
+          xcodebuild test \
+            -project LiftLog.xcodeproj \
+            -scheme LiftLogWatch \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build \
+            -resultBundlePath build/WatchTests.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            > build/xcodebuild.log 2>&1 || status=$?
+          grep -E "Test Case .*(passed|failed)|error:|\*\* TEST" build/xcodebuild.log || true
+          echo "xcodebuild exit code: $status"
+          if [ "$status" -ne 0 ]; then tail -40 build/xcodebuild.log; fi
+          exit $status
+      - name: Report
+        if: always() && hashFiles('build/WatchTests.xcresult/Info.plist') != ''
+        run: python3 -I scripts/ci/xcresult_report.py build/WatchTests.xcresult build/junit.xml "$GITHUB_STEP_SUMMARY"
+
+      - name: Count tests
+        id: count
+        if: always()
+        run: python3 -I scripts/ci/test_counts.py build/junit.xml
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: watch-results-${{ github.run_number }}
+          path: |
+            build/WatchTests.xcresult
+            build/junit.xml
+            build/xcodebuild.log
+          retention-days: 30
+
   mac:
     name: Native Mac build
     needs: changes
@@ -211,7 +278,7 @@ jobs:
 
   test:
     name: Build and unit tests
-    needs: [changes, ios, mac, kit]
+    needs: [changes, ios, watch, mac, kit]
     if: always()
     runs-on: ubuntu-latest
     outputs:
@@ -222,21 +289,24 @@ jobs:
         env:
           CHANGES: ${{ needs.changes.result }}
           IOS: ${{ needs.ios.result }}
+          WATCH: ${{ needs.watch.result }}
           MAC: ${{ needs.mac.result }}
           KIT: ${{ needs.kit.result }}
           IOS_PASSED: ${{ needs.ios.outputs.passed || '0' }}
           IOS_TOTAL: ${{ needs.ios.outputs.total || '0' }}
+          WATCH_PASSED: ${{ needs.watch.outputs.passed || '0' }}
+          WATCH_TOTAL: ${{ needs.watch.outputs.total || '0' }}
           KIT_PASSED: ${{ needs.kit.outputs.passed || '0' }}
           KIT_TOTAL: ${{ needs.kit.outputs.total || '0' }}
         run: |
           label="skipped: no unit tests selected"
           if [[ "$IOS" != skipped || "$KIT" != skipped ]]; then
-            label="$((IOS_PASSED + KIT_PASSED))/$((IOS_TOTAL + KIT_TOTAL)) tests passed"
+            label="$((IOS_PASSED + WATCH_PASSED + KIT_PASSED))/$((IOS_TOTAL + WATCH_TOTAL + KIT_TOTAL)) tests passed"
           fi
           echo "label=$label" >> "$GITHUB_OUTPUT"
           echo "## $label" >> "$GITHUB_STEP_SUMMARY"
           test "$CHANGES" = success || exit 1
-          for result in "$IOS" "$MAC" "$KIT"; do
+          for result in "$IOS" "$WATCH" "$MAC" "$KIT"; do
             [[ "$result" == success || "$result" == skipped ]] || exit 1
           done
 
