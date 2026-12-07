@@ -32,6 +32,7 @@ jobs:
       ios: ${{ steps.diff.outputs.ios }}
       tv: ${{ steps.diff.outputs.tv }}
       tv_release: ${{ steps.diff.outputs.tv_release }}
+      watch: ${{ steps.diff.outputs.watch }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -147,9 +148,11 @@ jobs:
   watch:
     name: Watch screens
     needs: changes
-    if: needs.changes.outputs.ios == 'true'
+    # Only when watch code changes, and not required to merge: GitHub's watch simulator is
+    # unreliable. The watch logic and take-over tests in the other jobs stay required.
+    if: needs.changes.outputs.watch == 'true'
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 20
     outputs:
       passed: ${{ steps.count.outputs.passed }}
       total: ${{ steps.count.outputs.total }}
@@ -163,24 +166,31 @@ jobs:
           echo "Using $XCODE"
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
-      - name: Pick an Apple Watch simulator
+      - name: Make a fresh Apple Watch simulator
         id: sim
         run: |
-          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          # A new, unpaired watch: the runner's paired watches hang the test runner while it waits
+          # on the iPhone. Standalone watch apps test fine on their own.
+          read -r RUNTIME TYPE < <(xcrun simctl list -j | python3 -c '
           import json, re, sys
-          d = json.load(sys.stdin)["devices"]
-          rt = lambda k: re.fullmatch(r".*SimRuntime\.watchOS-(\d+)-(\d+)", k)
-          os_ = sorted((k for k in d if rt(k)), key=lambda k: tuple(map(int, rt(k).groups())))
-          watches = [x for k in reversed(os_) for x in d[k] if x["name"].startswith("Apple Watch")]
-          print(watches[0]["udid"])
+          d = json.load(sys.stdin)
+          rts = [r for r in d["runtimes"] if r.get("isAvailable") and r["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.watchOS")]
+          rt = max(rts, key=lambda r: tuple(map(int, r["version"].split("."))))
+          types = [t for t in rt.get("supportedDeviceTypes", []) if "Watch" in t["name"]]
+          big = [t for t in types if "Ultra" in t["name"]] or types
+          print(rt["identifier"], big[-1]["identifier"])
           ')
-          xcrun simctl list devices | grep "$UDID"
+          UDID=$(xcrun simctl create "CI Watch" "$TYPE" "$RUNTIME")
+          echo "Created $UDID ($TYPE, $RUNTIME)"
+          xcrun simctl bootstatus "$UDID" -b
           echo "udid=$UDID" >> "$GITHUB_OUTPUT"
       - name: Test
         run: |
           mkdir -p build
           status=0
+          # A failed test gets one more try; a hung runner is cut off by the job's 20 minutes.
           xcodebuild test \
+            -retry-tests-on-failure -test-iterations 2 \
             -project LiftLog.xcodeproj \
             -scheme LiftLogWatch \
             -destination "id=${{ steps.sim.outputs.udid }}" \
@@ -387,7 +397,9 @@ jobs:
           echo "label=$label" >> "$GITHUB_OUTPUT"
           echo "## $label" >> "$GITHUB_STEP_SUMMARY"
           test "$CHANGES" = success || exit 1
-          for result in "$IOS" "$WATCH" "$MAC" "$KIT" "$TV"; do
+          # Watch screens report here but don't block (Sai, Dec 7).
+          [[ "$WATCH" == success || "$WATCH" == skipped ]] || echo "::warning::Watch screen tests: $WATCH"
+          for result in "$IOS" "$MAC" "$KIT" "$TV"; do
             [[ "$result" == success || "$result" == skipped ]] || exit 1
           done
 

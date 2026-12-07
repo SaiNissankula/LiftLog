@@ -36,6 +36,11 @@ nonisolated struct WatchState: Codable, Equatable, Sendable {
     var rpe: Double?
     /// "last 135 × 8": the same set last session.
     var lastTime: String?
+    /// The set on screen is already logged: Tick unticks it (standalone watch, 0.4).
+    var setDone: Bool?
+    /// ‹ › on the set screen can move (standalone watch, 0.4).
+    var canBack: Bool?
+    var canForward: Bool?
 
     var isResting: Bool { (restEndsAt ?? .distantPast) > Date() }
 
