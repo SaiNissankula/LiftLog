@@ -35,15 +35,14 @@ struct WatchRoot: View {
                     SummaryScreen(summary: summary)
                         .transition(.opacity)
                 } else if model.localActive {
-                    // The watch's own workout: the set screen, and a page to finish it (#26).
-                    TabView {
-                        WorkoutRemote()
-                        EndWorkoutPage()
-                    }
-                    .tabViewStyle(.verticalPage)
-                    .transition(.opacity)
+                    // The watch's own workout: the whole workout, with a set screen on top (0.4).
+                    LocalWorkout()
+                        .transition(.opacity)
                 } else if model.state.active {
                     WorkoutRemote()
+                        .transition(.opacity)
+                } else if model.local?.routines.isEmpty == false {
+                    RoutineHome()
                         .transition(.opacity)
                 } else if let next = model.state.upNext {
                     ScrollView {
@@ -259,44 +258,50 @@ struct RestRemote: View {
     let state: WatchState
     private var tint: Color { state.restLabel == nil ? .liftGreen : .orange }
 
+    /// A big countdown, a bar, and the whole next set so you can load the bar while you wait (0.4).
     var body: some View {
-        VStack(spacing: 6) {
-            ZStack {
-                TimelineView(.periodic(from: .now, by: 0.5)) { ctx in
-                    let total = max(end.timeIntervalSince(start), 1)
-                    let left = max(end.timeIntervalSince(ctx.date), 0)
-                    ZStack {
-                        Circle().stroke(tint.opacity(0.2), lineWidth: 8)
-                        Circle()
-                            .trim(from: 0, to: left / total)
-                            .stroke(tint, style: StrokeStyle(lineWidth: 8, lineCap: .round))
-                            .rotationEffect(.degrees(-90))
+        VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                Text(state.restLabel == nil ? "REST" : "SWITCH SIDES")
+                    .font(.caption2.weight(.heavy))
+                    .foregroundStyle(tint)
+                    .accessibilityIdentifier("restLabel")
+                Spacer()
+                Button("Skip") { model.send(.skipRest) }
+                    .buttonStyle(.plain)
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.liftGreen)
+            }
+            Text(timerInterval: start...end, countsDown: true)
+                .font(.system(size: 44, weight: .bold).monospacedDigit())
+                .frame(maxWidth: .infinity)
+                .minimumScaleFactor(0.6)
+                .lineLimit(1)
+            TimelineView(.periodic(from: .now, by: 0.5)) { ctx in
+                let total = max(end.timeIntervalSince(start), 1)
+                let left = max(end.timeIntervalSince(ctx.date), 0)
+                GeometryReader { g in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(tint.opacity(0.2))
+                        Capsule().fill(tint).frame(width: g.size.width * left / total)
                             .animation(.linear(duration: 0.5), value: left)
                     }
                 }
-                VStack(spacing: 0) {
-                    Text(state.restLabel == nil ? "REST" : "SWITCH")
-                        .font(.caption2.weight(.heavy))
-                        .foregroundStyle(tint)
-                        .accessibilityIdentifier("restLabel")
-                    Text(timerInterval: start...end, countsDown: true)
-                        .font(.title.weight(.bold).monospacedDigit())
-                        .multilineTextAlignment(.center)
+                .frame(height: 6)
+            }
+            if state.hasSet {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Next set").font(.caption2).foregroundStyle(.secondary)
+                    Text(state.exercise).font(.footnote.weight(.semibold)).lineLimit(1)
+                    Text("\(state.setTitle): \(state.weightText) \(state.unit) × \(state.reps)\(state.repsUnit.map { " \($0)" } ?? "")")
+                        .font(.caption2)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                 }
             }
-            .frame(width: 112, height: 112)
-            if state.hasSet {
-                Text("Next: \(state.weightText) × \(state.reps)\(state.repsUnit.map { " \($0)" } ?? "") · \(state.exercise)")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-            }
             HStack(spacing: 6) {
-                Button("−15") { model.send(.adjustRest(-15)) }
-                Button("Skip") { model.send(.skipRest) }
-                    .tint(.liftGreen)
-                Button("+15") { model.send(.adjustRest(15)) }
+                Button("−15s") { model.send(.adjustRest(-15)) }
+                Button("+15s") { model.send(.adjustRest(15)) }
             }
             .font(.caption.weight(.semibold))
             .buttonStyle(.bordered)
@@ -327,35 +332,6 @@ struct RoutinePicker: View {
             }
         }
         .navigationTitle("Start")
-    }
-}
-
-/// Swipe up from the set screen: finish or discard the watch's own workout. Both need a second
-/// tap, inline, never a popup.
-struct EndWorkoutPage: View {
-    @Environment(WatchModel.self) private var model
-    @State private var confirmDiscard = false
-
-    var body: some View {
-        VStack(spacing: 8) {
-            Text(model.state.workoutName).font(.headline).lineLimit(1)
-            if let start = model.state.startedAt {
-                Text(start, style: .timer).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-            }
-            FinishButton()
-            NavigationLink("Add exercise") { ExercisePicker() }
-                .font(.footnote)
-            Button(confirmDiscard ? "Tap again to discard" : "Discard") {
-                if confirmDiscard { model.discardLocal() } else { confirmDiscard = true }
-            }
-            .font(.footnote)
-            .foregroundStyle(confirmDiscard ? .red : .secondary)
-        }
-        .task(id: confirmDiscard) {
-            guard confirmDiscard else { return }
-            try? await Task.sleep(for: .seconds(3))
-            confirmDiscard = false
-        }
     }
 }
 

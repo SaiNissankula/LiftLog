@@ -14,6 +14,8 @@ final class WatchModel: NSObject, WCSessionDelegate {
     /// What the phone last sent.
     private var phoneState = WatchState()
     var heartRate: Double?
+    /// Active energy so far in the watch's own workout.
+    var calories: Double?
     var reachable = false
     /// The watch's own store and workout. Nil only if the store couldn't open at all.
     let local: WatchWorkout?
@@ -235,6 +237,24 @@ final class WatchModel: NSObject, WCSessionDelegate {
         localChanged()
     }
 
+    func setAmountLocal(_ value: Double) {
+        local?.setAmount(value)
+        localChanged()
+    }
+
+    /// ‹ › on the set screen: any set of the workout, ticked ones too.
+    func moveLocal(by step: Int) {
+        local?.move(by: step)
+        WKInterfaceDevice.current().play(.click)
+        localChanged()
+    }
+
+    /// Tapping an exercise in the workout list opens its next open set.
+    func openLocal(_ we: WorkoutExercise) {
+        local?.open(we)
+        localChanged()
+    }
+
     /// After any change to the watch's own workout: rest haptics, complications, and the phone's
     /// take-over bar.
     private func localChanged() {
@@ -378,6 +398,7 @@ final class WatchModel: NSObject, WCSessionDelegate {
         workout = nil
         self.builder = nil
         heartRate = nil
+        calories = nil
     }
 
     // MARK: WCSessionDelegate
@@ -427,7 +448,11 @@ extension WatchModel: HKLiveWorkoutBuilderDelegate {
     nonisolated func workoutBuilderDidCollectEvent(_ workoutBuilder: HKLiveWorkoutBuilder) {}
 
     nonisolated func workoutBuilder(_ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf collectedTypes: Set<HKSampleType>) {
-        let hr = HKQuantityType(.heartRate)
+        let hr = HKQuantityType(.heartRate), energy = HKQuantityType(.activeEnergyBurned)
+        if collectedTypes.contains(energy), let kcal = workoutBuilder.statistics(for: energy)?.sumQuantity()?
+            .doubleValue(for: .kilocalorie()) {
+            Task { @MainActor in self.calories = kcal }
+        }
         guard collectedTypes.contains(hr),
               let q = workoutBuilder.statistics(for: hr)?.mostRecentQuantity() else { return }
         let bpm = q.doubleValue(for: HKUnit.count().unitDivided(by: .minute()))
