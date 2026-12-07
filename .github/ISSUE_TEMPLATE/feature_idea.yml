@@ -1,0 +1,21 @@
+name: Idea or friction
+description: Something that slows you down mid-workout, or an idea that would help.
+labels: [idea]
+body:
+  - type: textarea
+    id: moment
+    attributes:
+      label: The moment
+      description: Where in a workout does this come up? What are you trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: cost
+    attributes:
+      label: How often, and what it costs
+      description: LiftLog ranks fixes by how often something happens times the time it costs. Rough numbers are fine.
+      placeholder: Every dumbbell exercise, about 10 seconds each time.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help

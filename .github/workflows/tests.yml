@@ -489,3 +489,44 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: bash scripts/ci/upload-tv-testflight.sh
+
+  github-release:
+    # One GitHub Release per successful TestFlight upload, tagged <ios|macos|tvos>/v<version> at the
+    # uploaded commit. TestFlight builds are marked pre-release; promote one when it goes live.
+    needs: [testflight, mac-testflight, tv-testflight]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main'
+      && (needs.testflight.result == 'success' || needs.mac-testflight.result == 'success'
+          || needs.tv-testflight.result == 'success')
+    name: Publish GitHub Releases
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: true
+      - name: Tag and publish each uploaded app
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IOS: ${{ needs.testflight.result }}
+          MAC: ${{ needs.mac-testflight.result }}
+          TV: ${{ needs.tv-testflight.result }}
+        run: |
+          build=$((300000000000 + GITHUB_RUN_ID))
+          for pair in "mobile:$IOS" "mac:$MAC" "tv:$TV"; do
+            app=${pair%%:*}
+            [[ "${pair#*:}" == success ]] || continue
+            python3 -I scripts/ci/release_notes.py "$app" "$build" > notes.txt
+            tag=$(sed -n 1p notes.txt)
+            title=$(sed -n 2p notes.txt)
+            if gh release view "$tag" >/dev/null 2>&1; then
+              echo "$tag already exists; skipping."
+              continue
+            fi
+            tail -n +3 notes.txt > body.md
+            gh release create "$tag" --target "$GITHUB_SHA" --title "$title" \
+              --notes-file body.md --prerelease --latest=false
+          done

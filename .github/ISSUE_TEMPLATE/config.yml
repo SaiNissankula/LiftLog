@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/SaiNissankula/LiftLog/security/advisories/new
+    about: Please report security problems privately.
+  - name: Friction log
+    url: https://github.com/SaiNissankula/LiftLog/issues/30
+    about: The running list of mid-workout friction, with rough costs.
