@@ -40,11 +40,32 @@ if [[ -n "${APPLE_STORE_PROFILES_2:-}" ]]; then
   unzip -q -o "$work/profiles2.zip" -d "$work/profiles"
 fi
 unset APPLE_STORE_PROFILES_2
+# Renewed profiles (the watch app gained iCloud for standalone workouts, #26) travel in a third
+# secret, so the older two don't have to be rebuilt. Same name as an older one: the newest wins.
+if [[ -n "${APPLE_STORE_PROFILES_3:-}" ]]; then
+  printf '%s' "$APPLE_STORE_PROFILES_3" | base64 -D > "$work/profiles3.zip"
+  mkdir -p "$work/profiles3"
+  unzip -q -o "$work/profiles3.zip" -d "$work/profiles3"
+fi
+unset APPLE_STORE_PROFILES_3
 profiles_dir="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
 mkdir -p "$profiles_dir"
-for profile in "$work"/profiles/*.mobileprovision; do
+# Bash 3 on macOS has no associative arrays: one file per profile name holds "<created> <uuid>".
+mkdir -p "$work/names"
+for profile in "$work"/profiles/*.mobileprovision "$work"/profiles3/*.mobileprovision; do
+  [[ -f "$profile" ]] || continue
   security cms -D -i "$profile" > "$work/profile.plist"
   uuid=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$work/profile.plist")
+  name=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$work/profile.plist")
+  # ISO 8601 in UTC, so later dates sort later as text.
+  created=$(plutil -extract CreationDate raw -o - "$work/profile.plist")
+  seen="$work/names/$(printf '%s' "$name" | shasum | cut -c1-16)"
+  if [[ -f "$seen" ]]; then
+    read -r old_created old_uuid < "$seen"
+    if [[ ! "$created" > "$old_created" ]]; then continue; fi
+    rm -f "$profiles_dir/$old_uuid.mobileprovision"
+  fi
+  echo "$created $uuid" > "$seen"
   cp "$profile" "$profiles_dir/$uuid.mobileprovision"
 done
 # The GitHub-hosted Mac is disposable. Keep its login keychain available for automatic provisioning.
