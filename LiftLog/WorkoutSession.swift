@@ -112,30 +112,7 @@ final class WorkoutSession {
     /// Starts `routine`. From a program slot, the workout counts for that slot; from anywhere
     /// else it counts only when the routine is the program's next up (#43, decision 1).
     func start(routine: Routine, slot: ProgramSlot? = nil) {
-        let w = Workout(name: routine.name, routine: routine)
-        context.insert(w)
-        if let program = Program.active(in: context) {
-            program.rollOver()
-            let next = program.nextWorkout
-            if let target = slot ?? (next?.routine === routine ? next : nil),
-               target.routine === routine, target.version === program.currentVersion {
-                w.programVersion = target.version
-                w.programSlot = target.order
-            }
-        }
-        for item in routine.orderedItems {
-            guard let ex = item.exercise else { continue }
-            let we = WorkoutExercise(exercise: ex, order: item.order)
-            we.restSeconds = item.restSeconds
-            we.supersetGroup = item.supersetGroup
-            we.repLow = item.repLow
-            we.repHigh = item.repHigh
-            we.targetRPE = item.targetRPE
-            we.workout = w
-            context.insert(we)
-            fillSets(we, count: max(item.targetSets, 1), defaultReps: item.repHigh)
-        }
-        begin(w)
+        begin(WorkoutEngine.start(routine: routine, slot: slot, in: context))
     }
 
     private func begin(_ w: Workout) {
@@ -172,21 +149,14 @@ final class WorkoutSession {
     /// Whether the workout ticks off its program slot: the summary's choice, else yes once at
     /// least half the planned sets are logged (#43, decision 4).
     var countsForProgram: Bool {
-        programChoice ?? ((workout?.loggedShare ?? 0) >= 0.5)
+        workout.map { WorkoutEngine.countsForProgram($0, choice: programChoice) } ?? false
     }
 
     /// Saves the workout: unticked sets and exercises with nothing logged are dropped.
     func save() {
         Feedback.success()
         guard let w = workout else { return }
-        if w.programVersion != nil { w.countsForProgram = countsForProgram }
-        for we in w.ordered {
-            for s in we.orderedSets where !s.isCompleted { context.delete(s) }
-            if we.completedSets.isEmpty { context.delete(we) }
-        }
-        for we in w.ordered where we.modelContext != nil { we.snapshotExercise() }
-        w.endedAt = Date()
-        w.programVersion?.program?.workoutSaved(w)
+        WorkoutEngine.finish(w, countsForProgram: countsForProgram, in: context)
         context.saveOrReport("this workout")
         #if !APPCLIP
         PhoneSync.shared.saveToHealthIfNoWatch(start: w.startedAt, end: w.endedAt ?? Date())
@@ -215,7 +185,8 @@ final class WorkoutSession {
     }
 
     private func resumeIfNeeded() {
-        var d = FetchDescriptor<Workout>(predicate: #Predicate { $0.endedAt == nil },
+        // A workout the watch is running on its own isn't the phone's to resume (#26).
+        var d = FetchDescriptor<Workout>(predicate: #Predicate { $0.endedAt == nil && $0.runningOn == nil },
                                          sortBy: [SortDescriptor(\.startedAt, order: .reverse)])
         d.fetchLimit = 1
         guard let w = try? context.fetch(d).first else { return }
@@ -235,21 +206,36 @@ final class WorkoutSession {
         }
     }
 
+    /// Takes over a workout the watch started (#26): from here on it runs exactly as if it had
+    /// started on the phone, carrying on with the watch's rest timer.
+    func adopt(_ w: Workout, restStartedAt: Date?, restEndsAt: Date?) {
+        guard workout == nil else { return }
+        workout = w
+        current = w.ordered.first { !$0.isDone } ?? w.ordered.first
+        visibleSets = []
+        pin = nil
+        contextExpanded = false
+        programChoice = nil
+        pane = current.map { .preSet($0) } ?? .idle
+        if let end = restEndsAt, end > Date(), let c = current {
+            self.restStartedAt = restStartedAt ?? Date()
+            self.restEndsAt = end
+            sideRest = false
+            persistRest()
+            scheduleRestEnd()
+            scheduleNotification(for: c)
+            startOrUpdateActivity(for: c)
+            pane = .resting(c)
+        }
+        Feedback.success()
+        requestNotificationPermission()
+    }
+
     // MARK: - Exercises and sets
 
     func add(exercises: [Exercise]) {
         guard let w = workout else { return }
-        var order = (w.ordered.last?.order ?? -1) + 1
-        var firstAdded: WorkoutExercise?
-        for ex in exercises {
-            let we = WorkoutExercise(exercise: ex, order: order)
-            we.workout = w
-            context.insert(we)
-            let prev = we.previousSession?.orderedSets.filter { $0.kind != .warmup && $0.isSetMarker } ?? []
-            fillSets(we, count: max(prev.count, 3), defaultReps: 0)
-            order += 1
-            if firstAdded == nil { firstAdded = we }
-        }
+        let firstAdded = WorkoutEngine.add(exercises, to: w, in: context)
         context.saveOrReport()
         reveal = firstAdded?.persistentModelID
         if current == nil || current?.isDone == true, let f = firstAdded {
@@ -258,54 +244,11 @@ final class WorkoutSession {
         }
     }
 
-    /// Last session's sets for one side: left rows (or unsided) for the left, right rows (or unsided) otherwise.
-    private func pool(_ sets: [SetEntry], for side: Side?) -> [SetEntry] {
-        side == .left ? sets.filter { $0.side != .right } : sets.filter { $0.side != .left }
-    }
-
-    private func sides(_ we: WorkoutExercise) -> [Side?] {
-        we.exercise?.unilateral == true ? [.left, .right] : [nil]
-    }
-
-    /// New sets for an exercise, copied from last time. Unilateral exercises get a left and a right row per set.
-    private func fillSets(_ we: WorkoutExercise, count: Int, defaultReps: Int) {
-        let prev = we.previousSession?.orderedSets.filter { $0.kind != .warmup } ?? []
-        let carry = we.exercise?.tracking == .distance
-        var idx = 0
-        for i in 0..<count {
-            for side in sides(we) {
-                let from = pool(prev, for: side)
-                let p = i < from.count ? from[i] : from.last
-                let s = SetEntry(index: idx, kind: .working, weight: p?.weight ?? 0,
-                                 reps: carry ? 0 : p?.reps ?? defaultReps, rpe: nil, distance: p?.distance ?? 0)
-                s.side = side
-                s.workoutExercise = we
-                context.insert(s)
-                idx += 1
-            }
-        }
-    }
-
     @discardableResult
     func addSet(to we: WorkoutExercise, kind: SetKind = .working) -> SetEntry {
-        let sets = we.orderedSets
-        var idx = (sets.last?.index ?? -1) + 1
-        let prevSets = we.previousSession?.orderedSets.filter { $0.kind != .warmup } ?? []
-        let workingIdx = sets.filter { $0.kind != .warmup && $0.isSetMarker }.count
-        var first: SetEntry?
-        for side in sides(we) {
-            let from = pool(prevSets, for: side)
-            let source = pool(sets, for: side).last ?? (workingIdx < from.count ? from[workingIdx] : nil)
-            let s = SetEntry(index: idx, kind: kind, weight: source?.weight ?? 0, reps: source?.reps ?? 0, rpe: nil,
-                             distance: source?.distance ?? 0)
-            s.side = side
-            s.workoutExercise = we
-            context.insert(s)
-            idx += 1
-            if first == nil { first = s }
-        }
+        let first = WorkoutEngine.addSet(to: we, kind: kind, in: context)
         context.saveOrReport()
-        return first!
+        return first
     }
 
     func addWarmups(to we: WorkoutExercise) {
@@ -338,10 +281,7 @@ final class WorkoutSession {
     private(set) var rejectedWeightSet: PersistentIdentifier?
     private(set) var weightErrorCount = 0
 
-    func requiresWeight(_ set: SetEntry) -> Bool {
-        guard !set.isDistance, let equipment = set.workoutExercise?.exercise?.equipment else { return false }
-        return [.barbell, .dumbbell, .machine].contains(equipment)
-    }
+    func requiresWeight(_ set: SetEntry) -> Bool { WorkoutEngine.requiresWeight(set) }
 
     func rejectWeight(on set: SetEntry) {
         rejectedWeightSet = set.persistentModelID
@@ -414,10 +354,7 @@ final class WorkoutSession {
     // MARK: - The one event: ticking a set
 
     /// The set the bottom-left Tick button will complete.
-    var tickTarget: SetEntry? {
-        if let s = current?.nextOpenSet { return s }
-        return workout?.ordered.lazy.compactMap(\.nextOpenSet).first
-    }
+    var tickTarget: SetEntry? { WorkoutEngine.tickTarget(in: workout, current: current) }
 
     /// Set rows the log shows right now, by `SetEntry.uid`. Reported by each row as it scrolls in
     /// and out of view, so the bottom Tick button never logs a set the user can't see (F16).
@@ -452,10 +389,7 @@ final class WorkoutSession {
         }
         // Feel first: the click and haptic go out before any work, so they land with the finger.
         Feedback.setTicked()
-        set.completedAt = Date()
-        if !set.hasAmount, let prev = we.orderedSets.last(where: { $0.isCompleted && $0 !== set }) {
-            set.amount = prev.amount
-        }
+        guard let step = WorkoutEngine.tick(set) else { return }
         pin = nil
         // PR check walks the exercise's whole history and saving hits disk. Neither needs to block
         // the frame that shows the tick, so they run right after it.
@@ -464,15 +398,14 @@ final class WorkoutSession {
             guard set.isCompleted else { return }
             #if !APPCLIP
             // The App Clip has no history: every first set would be a "PR" (#97).
-            checkPR(set, in: we)
+            showPR(WorkoutEngine.recordPRs(for: set, in: context), exercise: we.name)
             #endif
             context.saveOrReport()
         }
 
-        // Either side can be logged first. Stay on this exercise until its partner is done.
-        if let partner = we.partner(of: set), !partner.isCompleted {
+        switch step {
+        case .switchSides(let we, let secs):
             current = we
-            let secs = we.exercise?.sideRestSeconds ?? 0
             if secs > 0 {
                 startRest(seconds: secs, for: we, sideCompletedAt: set.completedAt)
                 pane = .resting(we)
@@ -480,42 +413,23 @@ final class WorkoutSession {
                 stopRest()
                 pane = .preSet(we)
             }
-            return
-        }
-
-        // Supersets alternate: after A, go straight to B; rest only after the round.
-        let group = supersetMembers(of: we)
-        if group.count > 1 {
-            let idx = group.firstIndex { $0 === we } ?? 0
-            let after = Array(group[(idx + 1)...]).first { $0.nextOpenSet != nil }
-            if let partner = after {
-                if sideRest { stopRest() }
-                current = partner
-                pane = .preSet(partner)
-                return
-            }
-            if let restart = group.first(where: { $0.nextOpenSet != nil }) {
-                current = restart
-                startRest(seconds: we.restSeconds, for: restart)
-                pane = we.restSeconds > 0 ? .resting(restart) : .preSet(restart)
-                return
-            }
-        } else if we.nextOpenSet != nil {
+        case .supersetNext(let partner):
+            if sideRest { stopRest() }
+            current = partner
+            pane = .preSet(partner)
+        case .rest(let we, let secs):
             current = we
-            startRest(seconds: we.restSeconds, for: we)
-            pane = we.restSeconds > 0 ? .resting(we) : .preSet(we)
-            return
+            startRest(seconds: secs, for: we)
+            pane = secs > 0 ? .resting(we) : .preSet(we)
+        case .exerciseDone(let finished, let next, let secs):
+            current = next
+            if let next {
+                startRest(seconds: secs, for: next)
+            } else if sideRest {
+                stopRest()
+            }
+            pane = .exerciseDone(finished: finished, next: next)
         }
-
-        // Exercise (or superset round) finished.
-        let next = nextExercise(after: group.last ?? we)
-        current = next
-        if let next {
-            startRest(seconds: we.restSeconds, for: next)
-        } else if sideRest {
-            stopRest()
-        }
-        pane = .exerciseDone(finished: we, next: next)
     }
 
     func untick(_ set: SetEntry) {
@@ -552,53 +466,12 @@ final class WorkoutSession {
         contextExpanded = false
     }
 
-    private func supersetMembers(of we: WorkoutExercise) -> [WorkoutExercise] {
-        guard let g = we.supersetGroup, let list = workout?.ordered else { return [we] }
-        return list.filter { $0.supersetGroup == g }
-    }
-
-    private func nextExercise(after we: WorkoutExercise) -> WorkoutExercise? {
-        guard let list = workout?.ordered else { return nil }
-        let i = list.firstIndex { $0 === we } ?? -1
-        let later = list.dropFirst(i + 1).first { $0.nextOpenSet != nil }
-        return later ?? list.first { $0.nextOpenSet != nil }
-    }
-
     // MARK: - PRs
 
-    private func checkPR(_ set: SetEntry, in we: WorkoutExercise) {
-        guard set.kind.counts, set.weight > 0 || set.isDistance, set.hasAmount, let ex = we.exercise else { return }
-        let hasHistory = !ex.finishedSessions.isEmpty
-        var lines: [String] = []
-        // Carries: heaviest bell and longest carry. Everything else: e1RM and heaviest.
-        let candidates: [(PRKind, Double)] = set.isDistance
-            ? [(.weight, set.weight), (.distance, set.distance)]
-            : [(.e1RM, set.e1RM), (.weight, set.weight)]
-        // Baseline from every earlier logged set, so history without stored records still counts.
-        let earlier = (ex.workoutExercises ?? [])
-            .filter { $0.workout?.endedAt != nil || $0 === we }
-            .flatMap(\.completedSets)
-            .filter { $0 !== set && $0.kind.counts }
-        for (kind, value) in candidates {
-            let fromHistory = earlier.map { $0.value(for: kind) }.max() ?? 0
-            let best = max(ex.best(kind)?.value ?? 0, fromHistory)
-            guard value > 0, value > best + 0.001 else { continue }
-            // One record per kind per workout: drop the one this set just beat.
-            for r in ex.records ?? [] where r.kind == kind && r.setEntry?.workoutExercise === we {
-                context.delete(r)
-            }
-            context.insert(PersonalRecord(exercise: ex, set: set, kind: kind, value: value))
-            if hasHistory {
-                switch kind {
-                case .e1RM: lines.append("e1RM \(Units.format(value.rounded())) \(Units.symbol)")
-                case .weight: lines.append("Heaviest \(Units.format(value)) \(Units.symbol)")
-                case .distance: lines.append("Longest \(Units.format(value)) \(Units.distanceSymbol)")
-                }
-            }
-        }
+    private func showPR(_ lines: [String], exercise: String) {
         guard !lines.isEmpty else { return }
         Feedback.personalRecord()
-        let banner = PRBanner(exercise: ex.name, lines: lines)
+        let banner = PRBanner(exercise: exercise, lines: lines)
         prBanner = banner
         bannerTask?.cancel()
         bannerTask = Task { [weak self] in
@@ -757,12 +630,5 @@ final class WorkoutSession {
         #endif
     }
 
-    static func defaultName() -> String {
-        let h = Calendar.current.component(.hour, from: Date())
-        switch h {
-        case 5..<12: return "Morning Workout"
-        case 12..<17: return "Afternoon Workout"
-        default: return "Evening Workout"
-        }
-    }
+    static func defaultName() -> String { WorkoutEngine.defaultName() }
 }

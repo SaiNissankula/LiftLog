@@ -92,6 +92,7 @@ Workout.notes: String
 Workout.programSlot: Int
 Workout.programVersion -> ProgramVersion
 Workout.routine -> Routine
+Workout.runningOn: Optional<String>?
 Workout.startedAt: Date
 Workout.uid: String
 Workout.unitRaw: Optional<String>?
