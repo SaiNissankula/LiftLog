@@ -170,6 +170,54 @@ struct WatchTakeoverTests {
         #expect(left.first === phoneCopy)
     }
 
+    /// The watch's handed-off copy can reach the phone through iCloud long after the phone saved
+    /// its own: the phone's copy stays, with every set, and History shows one workout.
+    @Test func aLateWatchCopyNeverDuplicatesHistory() throws {
+        let store = try WorkoutEngineTests.Store()
+        let bench = store.exercise("Bench")
+        let watchCopy = WorkoutEngine.start(routine: store.routine([bench], sets: 3), in: store.context)
+        for s in watchCopy.ordered[0].orderedSets { s.weight = 100; s.reps = 5 }
+        _ = WorkoutEngine.tick(watchCopy.ordered[0].orderedSets[0])
+        let snap = WatchWorkoutSnapshot(watchCopy)
+        store.context.delete(watchCopy)   // not synced yet: only the snapshot reached the phone
+        try store.context.save()
+
+        let phoneCopy = snap.apply(to: store.context)
+        for s in phoneCopy.ordered[0].orderedSets where !s.isCompleted { _ = WorkoutEngine.tick(s) }
+        WorkoutEngine.finish(phoneCopy, countsForProgram: true, in: store.context)
+        try store.context.save()
+
+        // Later, the watch's copy syncs in, marked handed off, with only the first set.
+        let late = Workout(name: phoneCopy.name)
+        late.uid = phoneCopy.uid
+        late.runningOn = "handedOff"
+        store.context.insert(late)
+        try store.context.save()
+        StoreMaintenance.run(store.context)
+        try store.context.save()
+
+        let left = try store.context.fetch(FetchDescriptor<Workout>())
+        #expect(left.count == 1)
+        #expect(left.first === phoneCopy)
+        #expect(phoneCopy.completedSets.count == 3)
+    }
+
+    /// A workout logged on the watch with no phone or network syncs later as plain history,
+    /// and maintenance on the phone keeps it.
+    @Test func anOfflineWatchWorkoutIsKept() throws {
+        let store = try WorkoutEngineTests.Store()
+        let w = WorkoutEngine.start(routine: store.routine([store.exercise("Bench")], sets: 2), in: store.context)
+        w.runningOn = "watch"
+        for s in w.ordered[0].orderedSets { s.weight = 100; s.reps = 5; _ = WorkoutEngine.tick(s) }
+        WorkoutEngine.finish(w, countsForProgram: true, in: store.context)
+        try store.context.save()
+        StoreMaintenance.run(store.context)
+        try store.context.save()
+        let left = try store.context.fetch(FetchDescriptor<Workout>())
+        #expect(left.count == 1)
+        #expect(left.first?.completedSets.count == 2)
+    }
+
     @Test func finishingOnTheWatchMakesOrdinaryHistory() throws {
         let store = try WorkoutEngineTests.Store()
         let w = WorkoutEngine.start(routine: store.routine([store.exercise("Bench")]), in: store.context)
