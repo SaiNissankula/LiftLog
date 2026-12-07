@@ -11,6 +11,10 @@ on:
         description: Build and upload the native Mac planner from main
         type: boolean
         default: false
+      retry_tv_upload:
+        description: Build and upload the Apple TV dashboard from main
+        type: boolean
+        default: false
 
 concurrency:
   group: tests-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
@@ -26,6 +30,8 @@ jobs:
       mac: ${{ steps.diff.outputs.mac }}
       mac_release: ${{ steps.diff.outputs.mac_release }}
       ios: ${{ steps.diff.outputs.ios }}
+      tv: ${{ steps.diff.outputs.tv }}
+      tv_release: ${{ steps.diff.outputs.tv_release }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -36,6 +42,7 @@ jobs:
         id: diff
         env:
           RETRY_MAC_UPLOAD: ${{ inputs.retry_mac_upload }}
+          RETRY_TV_UPLOAD: ${{ inputs.retry_tv_upload }}
           REF: ${{ github.ref }}
           EVENT: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
@@ -45,6 +52,10 @@ jobs:
         run: |
           if [[ "$EVENT" == workflow_dispatch && "$REF" == refs/heads/main && "$RETRY_MAC_UPLOAD" == true ]]; then
             printf '%s\n' 'mac=true' 'kit=true' 'mac_release=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ "$EVENT" == workflow_dispatch && "$REF" == refs/heads/main && "$RETRY_TV_UPLOAD" == true ]]; then
+            printf '%s\n' 'tv=true' 'tv_release=true' >> "$GITHUB_OUTPUT"
             exit 0
           fi
           case "$EVENT" in
@@ -59,10 +70,11 @@ jobs:
         env:
           RELEASE_MOBILE: ${{ steps.diff.outputs.mobile }}
           RELEASE_MAC: ${{ steps.diff.outputs.mac_release }}
+          RELEASE_TV: ${{ steps.diff.outputs.tv_release }}
         run: python3 -I scripts/ci/release_version.py --check-pr
 
       - name: Check public OS deployment targets
-        if: steps.diff.outputs.ios == 'true' || steps.diff.outputs.mac == 'true' || steps.diff.outputs.kit == 'true'
+        if: steps.diff.outputs.ios == 'true' || steps.diff.outputs.mac == 'true' || steps.diff.outputs.kit == 'true' || steps.diff.outputs.tv == 'true'
         run: bash scripts/ci/check-deployment-targets.sh
 
   ios:
@@ -209,9 +221,75 @@ jobs:
             build/kit*.xml
           retention-days: 30
 
+  tv:
+    name: Apple TV build and tests
+    needs: changes
+    if: needs.changes.outputs.tv == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 30
+    outputs:
+      passed: ${{ steps.count.outputs.passed }}
+      total: ${{ steps.count.outputs.total }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Pick the newest Xcode 27
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+      - name: Pick an Apple TV simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          d = json.load(sys.stdin)["devices"]
+          rt = lambda k: re.fullmatch(r".*SimRuntime\.tvOS-(\d+)-(\d+)", k)
+          tvos = sorted((k for k in d if rt(k)), key=lambda k: tuple(map(int, rt(k).groups())))
+          tvs = [x for k in reversed(tvos) for x in d[k] if x["name"].startswith("Apple TV")]
+          print(tvs[0]["udid"])
+          ')
+          xcrun simctl list devices | grep "$UDID"
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+      - name: Build and test the TV dashboard
+        run: |
+          mkdir -p build
+          status=0
+          xcodebuild test \
+            -project TV/LiftLogTV.xcodeproj \
+            -scheme LiftLogTV \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build/tv \
+            -resultBundlePath build/TVTests.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            > build/tv.log 2>&1 || status=$?
+          grep -E "^(✔|✘)|error:|Test run|\*\* TEST" build/tv.log || true
+          if [ "$status" -ne 0 ]; then tail -40 build/tv.log; fi
+          exit $status
+      - name: Report
+        if: always() && hashFiles('build/TVTests.xcresult/Info.plist') != ''
+        run: python3 -I scripts/ci/xcresult_report.py build/TVTests.xcresult build/tv-junit.xml "$GITHUB_STEP_SUMMARY"
+
+      - name: Count tests
+        id: count
+        if: always()
+        run: python3 -I scripts/ci/test_counts.py build/tv-junit.xml
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: tv-results-${{ github.run_number }}
+          path: |
+            build/TVTests.xcresult
+            build/tv-junit.xml
+            build/tv.log
+          retention-days: 30
+
   test:
     name: Build and unit tests
-    needs: [changes, ios, mac, kit]
+    needs: [changes, ios, mac, kit, tv]
     if: always()
     runs-on: ubuntu-latest
     outputs:
@@ -224,19 +302,22 @@ jobs:
           IOS: ${{ needs.ios.result }}
           MAC: ${{ needs.mac.result }}
           KIT: ${{ needs.kit.result }}
+          TV: ${{ needs.tv.result }}
           IOS_PASSED: ${{ needs.ios.outputs.passed || '0' }}
           IOS_TOTAL: ${{ needs.ios.outputs.total || '0' }}
           KIT_PASSED: ${{ needs.kit.outputs.passed || '0' }}
           KIT_TOTAL: ${{ needs.kit.outputs.total || '0' }}
+          TV_PASSED: ${{ needs.tv.outputs.passed || '0' }}
+          TV_TOTAL: ${{ needs.tv.outputs.total || '0' }}
         run: |
           label="skipped: no unit tests selected"
-          if [[ "$IOS" != skipped || "$KIT" != skipped ]]; then
-            label="$((IOS_PASSED + KIT_PASSED))/$((IOS_TOTAL + KIT_TOTAL)) tests passed"
+          if [[ "$IOS" != skipped || "$KIT" != skipped || "$TV" != skipped ]]; then
+            label="$((IOS_PASSED + KIT_PASSED + TV_PASSED))/$((IOS_TOTAL + KIT_TOTAL + TV_TOTAL)) tests passed"
           fi
           echo "label=$label" >> "$GITHUB_OUTPUT"
           echo "## $label" >> "$GITHUB_STEP_SUMMARY"
           test "$CHANGES" = success || exit 1
-          for result in "$IOS" "$MAC" "$KIT"; do
+          for result in "$IOS" "$MAC" "$KIT" "$TV"; do
             [[ "$result" == success || "$result" == skipped ]] || exit 1
           done
 
@@ -309,3 +390,32 @@ jobs:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
         run: bash scripts/ci/upload-mac-testflight.sh
+
+  tv-testflight:
+    needs: [changes, tv]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main'
+      && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.retry_tv_upload))
+      && needs.changes.result == 'success' && needs.changes.outputs.tv_release == 'true'
+      && needs.tv.result == 'success'
+    concurrency:
+      group: liftlog-tv-testflight
+      cancel-in-progress: false
+    name: Upload Apple TV dashboard to TestFlight
+    runs-on: xcode-27
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Archive and upload the TV dashboard
+        env:
+          APPLE_DISTRIBUTION_P12: ${{ secrets.APPLE_DISTRIBUTION_P12 }}
+          APPLE_DISTRIBUTION_PASSWORD: ${{ secrets.APPLE_DISTRIBUTION_PASSWORD }}
+          TVOS_STORE_PROFILE: ${{ secrets.TVOS_STORE_PROFILE }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: bash scripts/ci/upload-tv-testflight.sh

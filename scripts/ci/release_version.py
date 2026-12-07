@@ -6,7 +6,10 @@ import re
 import subprocess
 
 
-APPS = ("mobile", "mac")
+APPS = ("mobile", "mac", "tv")
+# The first version number before any note. tvOS joined at the iPhone 0.3 launch, so its first
+# .minor note makes it 0.3.0 too.
+START = {"mobile": (1, 0), "mac": (1, 0), "tv": (2, 0)}
 
 
 def git(*args):
@@ -19,7 +22,7 @@ def check_notes():
     expected = Counter(app for app in APPS if os.environ[f"RELEASE_{app.upper()}"] == "true")
     actual = Counter()
     for change in changes:
-        match = re.fullmatch(r"A\t\.changes/(mobile|mac)/[a-z0-9][a-z0-9-]*\.(patch|minor)", change)
+        match = re.fullmatch(r"A\t\.changes/(mobile|mac|tv)/[a-z0-9][a-z0-9-]*\.(patch|minor)", change)
         if not match:
             raise SystemExit("Only new .changes/<app>/<description>.patch or .minor notes are allowed.")
         actual[match[1]] += 1
@@ -29,7 +32,7 @@ def check_notes():
 
 
 def version(app):
-    minor, patch = 1, 0  # Both TestFlight records started at 0.1.
+    minor, patch = START[app]
     for path in git("log", "--first-parent", "--diff-merges=first-parent", "--reverse",
                     "--no-renames", "--diff-filter=A", "--format=", "--name-only", "HEAD",
                     "--", f".changes/{app}/*.patch", f".changes/{app}/*.minor"):
