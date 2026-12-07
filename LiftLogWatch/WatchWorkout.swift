@@ -27,6 +27,17 @@ final class WatchWorkout {
     var isResting: Bool { (restEndsAt ?? .distantPast) > Date() }
     var tickTarget: SetEntry? { WorkoutEngine.tickTarget(in: workout, current: current) }
 
+    /// A set picked with ‹ › or from the workout list; nil follows the set Tick logs next.
+    private var pickedUID: String?
+    /// Every set of the workout, in order: what ‹ › walk through.
+    var allSets: [SetEntry] { workout?.ordered.flatMap(\.orderedSets) ?? [] }
+    /// The set on screen. Done sets can be picked too, to fix their numbers or untick them.
+    /// With every set done, the last one.
+    var selected: SetEntry? {
+        if let uid = pickedUID, let s = allSets.first(where: { $0.uid == uid }) { return s }
+        return tickTarget
+    }
+
     // MARK: Library
 
     /// Routines with exercises, in the order the phone lists them.
@@ -115,6 +126,7 @@ final class WatchWorkout {
         stopRest()
         workout = nil
         current = nil
+        pickedUID = nil
         bump()
     }
 
@@ -135,10 +147,50 @@ final class WatchWorkout {
 
     // MARK: Sets
 
-    /// Logs the set up next. False when it can't be (no set, or a barbell at 0).
+    // MARK: Moving between sets
+
+    /// One set back or forward through the whole workout. With every set done, back starts
+    /// from the end.
+    func move(by step: Int) {
+        let all = allSets
+        guard !all.isEmpty else { return }
+        guard let s = selected, let i = all.firstIndex(where: { $0 === s }) else {
+            if step < 0, let last = all.last { pick(last) }
+            return
+        }
+        guard all.indices.contains(i + step) else { return }
+        pick(all[i + step])
+    }
+
+    var canMoveBack: Bool { selected.map { s in allSets.first !== s } ?? !allSets.isEmpty }
+    var canMoveForward: Bool { selected.map { s in allSets.last !== s } ?? false }
+
+    /// The exercise's next open set, else its last one.
+    func open(_ we: WorkoutExercise) {
+        guard let s = we.nextOpenSet ?? we.orderedSets.last else { return }
+        pick(s)
+    }
+
+    private func pick(_ s: SetEntry) {
+        // An open set makes its exercise the one Tick follows; a done one is only being looked at.
+        if !s.isCompleted, let we = s.workoutExercise { current = we }
+        pickedUID = s === tickTarget ? nil : s.uid
+        bump()
+    }
+
+    // MARK: Sets
+
+    /// Ticks the set on screen, or unticks it when it's already done. False when it can't be
+    /// ticked (no set, or a barbell at 0).
     @discardableResult
     func tick() -> Bool {
-        guard let set = tickTarget, let step = WorkoutEngine.tick(set) else { return false }
+        guard let set = selected else { return false }
+        if set.isCompleted {
+            untick(set)
+            return true
+        }
+        guard let step = WorkoutEngine.tick(set) else { return false }
+        pickedUID = nil
         WorkoutEngine.recordPRs(for: set, in: context)
         switch step {
         case .switchSides(let we, let secs):
@@ -158,27 +210,52 @@ final class WatchWorkout {
         return true
     }
 
-    func adjustWeight(by steps: Int) {
-        guard let s = tickTarget else { return }
-        s.weight = max(0, s.weight + Double(steps) * Units.current.smallestJump)
+    /// Reopens a done set. Its records go; the next tick records them again.
+    private func untick(_ set: SetEntry) {
+        if sideRest, set.completedAt == restStartedAt { stopRest() }
+        set.completedAt = nil
+        for r in set.records ?? [] { context.delete(r) }
+        if let we = set.workoutExercise { current = we }
+        pickedUID = set === tickTarget ? nil : set.uid
         save()
+    }
+
+    func adjustWeight(by steps: Int) {
+        guard let s = selected else { return }
+        s.weight = max(0, s.weight + Double(steps) * Units.current.smallestJump)
+        edited(s)
     }
 
     func setWeight(_ value: Double) {
-        guard let s = tickTarget, value != s.weight else { return }
+        guard let s = selected, value != s.weight else { return }
         s.weight = max(0, value)
-        save()
+        edited(s)
     }
 
     func adjustAmount(by steps: Int) {
-        guard let s = tickTarget else { return }
+        guard let s = selected else { return }
         s.amount = max(0, s.amount + Double(steps) * (s.isDistance ? Units.distanceStep : 1))
+        edited(s)
+    }
+
+    func setAmount(_ value: Double) {
+        guard let s = selected, value != s.amount else { return }
+        s.amount = max(0, value)
+        edited(s)
+    }
+
+    /// A done set's new numbers can make or lose a record.
+    private func edited(_ s: SetEntry) {
+        if s.isCompleted {
+            for r in s.records ?? [] { context.delete(r) }
+            WorkoutEngine.recordPRs(for: s, in: context)
+        }
         save()
     }
 
-    /// RPE on the set up next: none, then 6 to 10 in halves, then none again.
+    /// RPE on the set on screen: none, then 6 to 10 in halves, then none again.
     func cycleRPE() {
-        guard let s = tickTarget else { return }
+        guard let s = selected else { return }
         switch s.rpe {
         case nil: s.rpe = 6
         case let r? where r >= 10: s.rpe = nil
@@ -199,11 +276,12 @@ final class WatchWorkout {
         save()
     }
 
-    /// One more set on the exercise up next, copied from the set above.
+    /// One more set on the exercise on screen, copied from the set above. It is the next one up.
     func addSet() {
-        guard let we = current ?? tickTarget?.workoutExercise ?? workout?.ordered.last else { return }
+        guard let we = selected?.workoutExercise ?? current ?? workout?.ordered.last else { return }
         WorkoutEngine.addSet(to: we, in: context)
         current = we
+        pickedUID = nil
         save()
     }
 
@@ -263,7 +341,7 @@ final class WatchWorkout {
         let all = w.ordered.flatMap(\.orderedSets).filter { $0.kind != .warmup && $0.isSetMarker }
         st.totalSets = all.count
         st.doneSets = all.filter(\.isCompleted).count
-        if let s = tickTarget, let we = s.workoutExercise {
+        if let s = selected, let we = s.workoutExercise {
             st.hasSet = true
             st.setUID = s.uid
             st.exercise = we.name
@@ -279,7 +357,10 @@ final class WatchWorkout {
             st.repsUnit = s.isDistance ? Units.distanceSymbol : nil
             st.rpe = s.rpe
             st.lastTime = lastTime(for: s, in: we)
+            st.setDone = s.isCompleted
         }
+        st.canBack = canMoveBack
+        st.canForward = canMoveForward
         if isResting {
             st.restStartedAt = restStartedAt
             st.restEndsAt = restEndsAt

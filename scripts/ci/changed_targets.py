@@ -32,15 +32,26 @@ def targets(paths):
     return mac, ios, kit, deploy, mac_release, tv, tv_release
 
 
+WATCH = ("LiftLogWatch/", "WatchShared/", "LiftLogWatchUITests/")
+
+
+def watch_changed(paths):
+    """The watch screen tests run only when the watch's own code or its tests change."""
+    return any(p.startswith(WATCH) for p in paths)
+
+
 if __name__ == "__main__":
     if len(sys.argv) > 1:
         raw = subprocess.check_output(["git", "diff", "--no-renames", "--name-only", "-z", sys.argv[1], "--"])
-        mac, ios, kit, mobile, mac_release, tv, tv_release = targets(os.fsdecode(raw).split("\x00"))
+        paths = os.fsdecode(raw).split("\x00")
+        mac, ios, kit, mobile, mac_release, tv, tv_release = targets(paths)
+        watch = watch_changed(paths)
     else:
         # Manual runs exercise every build without publishing.
         mac, ios, kit, mobile, mac_release, tv, tv_release = True, True, True, False, False, True, False
+        watch = True
     with open(os.environ["GITHUB_OUTPUT"], "a") as output:
         for key, value in dict(mac=mac, ios=ios, kit=kit, mobile=mobile, mac_release=mac_release,
-                                tv=tv, tv_release=tv_release).items():
+                                tv=tv, tv_release=tv_release, watch=watch).items():
             print(f"{key}={str(value).lower()}", file=output)
             print(f"{key}={str(value).lower()}")
