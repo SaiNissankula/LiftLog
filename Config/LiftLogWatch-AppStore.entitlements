@@ -18,7 +18,5 @@
 	<array>
 		<string>group.com.sainissankula.liftlog</string>
 	</array>
-	<key>aps-environment</key>
-	<string>production</string>
 </dict>
 </plist>
