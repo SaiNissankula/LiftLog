@@ -1,21 +1,17 @@
-# Security Policy
+# Security policy
 
-## Supported Versions
+## Supported versions
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+Only the latest release of each app gets fixes: the current App Store or TestFlight build of LiftLog for iOS, macOS and tvOS. See [Releases](https://github.com/SaiNissankula/LiftLog/releases).
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+## What LiftLog stores
 
-## Reporting a Vulnerability
+LiftLog has no server, no account and no analytics. Workouts stay on your devices and in your own private iCloud database (CloudKit), and Apple Health data is only written with your permission. Shared routine links carry the routine itself, compressed into the link; nothing is uploaded. Details are in the [privacy policy](docs/privacy.md).
 
-Use this section to tell people how to report a vulnerability.
+## Reporting a vulnerability
 
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+Please report security problems privately through [GitHub's private vulnerability reporting](https://github.com/SaiNissankula/LiftLog/security/advisories/new), not in a public issue.
+
+Include what you found, how to reproduce it and which app and version are affected. You should hear back within a week. Once a fix ships, the advisory is published with credit to you unless you'd rather stay anonymous.
+
+Examples of what's in scope: a shared link, `.liftlog` file or iMessage bubble that can crash the app, corrupt data or run unexpected actions; data leaking outside your iCloud account; problems in the CI workflows in this repository.

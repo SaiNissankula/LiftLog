@@ -1,0 +1,51 @@
+name: Bug report
+description: Something in LiftLog is broken or wrong.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting. Security problems go through SECURITY.md instead of a public issue.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start a routine
+        2. Tick the first set
+        3. ...
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device
+      multiple: true
+      options:
+        - iPhone
+        - iPhone Duo (closed)
+        - iPhone Duo (open)
+        - iPad
+        - Apple Watch
+        - App Clip
+        - iMessage
+        - Mac
+        - Apple TV
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App and OS version
+      description: The app version from the App Store or TestFlight, and the OS version.
+      placeholder: LiftLog 0.3.1 (TestFlight), iOS 27.1
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or anything else
