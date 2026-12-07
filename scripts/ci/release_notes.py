@@ -15,11 +15,6 @@ from release_version import version  # noqa: E402
 
 TAG_PREFIX = {"mobile": "ios", "mac": "macos", "tv": "tvos"}
 TITLE = {"mobile": "iOS", "mac": "macOS", "tv": "tvOS"}
-PLATFORMS = {
-    "mobile": "iPhone, iPad, Apple Watch, the App Clip and the iMessage extension",
-    "mac": "the native Mac routine planner",
-    "tv": "the Apple TV dashboard",
-}
 REPO = os.environ.get("GITHUB_REPOSITORY", "SaiNissankula/LiftLog")
 
 
@@ -78,7 +73,7 @@ def main():
             print(f"- {text}" + (f" ({link})" if link else f" ({sha})"))
     if not entries:
         print("\nNo release notes were added since the last release.")
-    print(f"\nCovers {PLATFORMS[app]}. TestFlight build {build}, built from {git('rev-parse', '--short', 'HEAD')}.")
+    print(f"\nTestFlight build {build}, built from {git('rev-parse', '--short', 'HEAD')}.")
     if since:
         print(f"\n**Full diff:** https://github.com/{REPO}/compare/{since}...{TAG_PREFIX[app]}/v{ver}")
 
