@@ -187,6 +187,18 @@ final class WatchWorkout {
         save()
     }
 
+    /// The library, for adding an exercise on the watch.
+    var exercises: [Exercise] {
+        ((try? context.fetch(FetchDescriptor<Exercise>(sortBy: [SortDescriptor(\.name)]))) ?? [])
+    }
+
+    /// Adds an exercise at the end, with sets copied from last time, and makes it the one up next.
+    func addExercise(_ exercise: Exercise) {
+        guard let w = workout, let we = WorkoutEngine.add([exercise], to: w, in: context) else { return }
+        if current == nil || current?.isDone == true { current = we }
+        save()
+    }
+
     /// One more set on the exercise up next, copied from the set above.
     func addSet() {
         guard let we = current ?? tickTarget?.workoutExercise ?? workout?.ordered.last else { return }

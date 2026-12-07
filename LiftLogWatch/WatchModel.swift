@@ -61,7 +61,10 @@ final class WatchModel: NSObject, WCSessionDelegate {
             local = nil
         } else {
             self.container = container
-            // No seeding: the library arrives from iCloud, and seeding here would make duplicates.
+            // The watch can be installed without the iPhone app, so it seeds the built-in library
+            // like the phone does. When iCloud brings the phone's copies, maintenance merges the
+            // duplicates by seed key (#66).
+            SeedData.seedIfNeeded(container.mainContext)
             StoreMaintenance.run(container.mainContext)
             local = WatchWorkout(context: container.mainContext)
         }
@@ -184,6 +187,12 @@ final class WatchModel: NSObject, WCSessionDelegate {
         local.discard()
         endHealthWorkout(save: false)
         WKInterfaceDevice.current().play(.retry)
+        localChanged()
+    }
+
+    func addExerciseLocal(_ exercise: Exercise) {
+        local?.addExercise(exercise)
+        WKInterfaceDevice.current().play(.click)
         localChanged()
     }
 

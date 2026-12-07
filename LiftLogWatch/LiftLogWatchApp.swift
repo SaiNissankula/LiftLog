@@ -90,7 +90,7 @@ struct WatchRoot: View {
                         Text("No routines on your watch yet")
                             .multilineTextAlignment(.center)
                             .font(.headline)
-                        Text("They sync from your iPhone through iCloud. You can still start on the phone.")
+                        Text("Routines sync from LiftLog on your iPhone or Mac through iCloud. Or start an empty workout and add exercises here.")
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
@@ -140,12 +140,16 @@ struct WorkoutRemote: View {
                     Image(systemName: "checkmark.seal.fill")
                         .font(.largeTitle)
                         .foregroundStyle(Color.liftGreen)
-                    Text("All sets done")
+                    Text(st.totalSets == 0 ? "No exercises yet" : "All sets done")
                         .font(.headline)
                     if model.localActive {
-                        Button("Add a set") { model.addSetLocal() }
+                        if st.totalSets > 0 {
+                            Button("Add a set") { model.addSetLocal() }
+                                .font(.footnote)
+                        }
+                        NavigationLink("Add exercise") { ExercisePicker() }
                             .font(.footnote)
-                        FinishButton()
+                        if st.totalSets > 0 { FinishButton() }
                     } else {
                         Text("Finish on your phone")
                             .font(.caption)
@@ -329,6 +333,8 @@ struct EndWorkoutPage: View {
                 Text(start, style: .timer).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
             }
             FinishButton()
+            NavigationLink("Add exercise") { ExercisePicker() }
+                .font(.footnote)
             Button(confirmDiscard ? "Tap again to discard" : "Discard") {
                 if confirmDiscard { model.discardLocal() } else { confirmDiscard = true }
             }
@@ -392,5 +398,25 @@ struct SummaryScreen: View {
                     .frame(maxWidth: .infinity)
             }
         }
+    }
+}
+
+/// Add an exercise to the watch's own workout, from the library (#26).
+struct ExercisePicker: View {
+    @Environment(WatchModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+
+    var body: some View {
+        let all = model.local?.exercises ?? []
+        let shown = query.isEmpty ? all : all.filter { $0.name.localizedCaseInsensitiveContains(query) }
+        List(shown) { e in
+            Button(e.name) {
+                model.addExerciseLocal(e)
+                dismiss()
+            }
+        }
+        .searchable(text: $query)
+        .navigationTitle("Add")
     }
 }
