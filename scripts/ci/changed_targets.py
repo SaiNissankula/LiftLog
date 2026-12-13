@@ -13,7 +13,8 @@ def targets(paths):
     mac = ios = kit = deploy = mac_release = tv = tv_release = False
     for path in paths:
         root = path.split("/", 1)[0]
-        if root in {".changes", "docs"} or path.startswith("Mac/docs/") or path.endswith(".md"):
+        if root in {".changes", "docs", "ads"} or path.startswith("Mac/docs/") or path.endswith(".md") \
+                or path == ".github/workflows/ads.yml":
             continue
         elif root in MOBILE:
             ios = deploy = True

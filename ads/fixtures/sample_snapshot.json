@@ -1,0 +1,14 @@
+{
+ "start": "2026-12-15",
+ "end": "2026-12-22",
+ "campaigns": [
+  {"id": 444555666, "name": "LiftLog US search", "status": "ENABLED", "spend": 62.4, "taps": 118, "installs": 19, "impressions": 2950, "spend_last_day": 9.1}
+ ],
+ "keywords": [
+  {"id": 1, "campaign_id": 444555666, "ad_group_id": 7, "text": "workout tracker", "match_type": "EXACT", "status": "ENABLED", "bid": 1.5, "spend": 30.0, "taps": 40, "installs": 12, "impressions": 900},
+  {"id": 2, "campaign_id": 444555666, "ad_group_id": 7, "text": "gym log", "match_type": "EXACT", "status": "ENABLED", "bid": 1.2, "spend": 9.0, "taps": 15, "installs": 0, "impressions": 400},
+  {"id": 3, "campaign_id": 444555666, "ad_group_id": 7, "text": "lifting app", "match_type": "EXACT", "status": "ENABLED", "bid": 2.5, "spend": 3.4, "taps": 8, "installs": 1, "impressions": 350},
+  {"id": 4, "campaign_id": 444555666, "ad_group_id": 7, "text": "weight lifting log", "match_type": "BROAD", "status": "ENABLED", "bid": 1.0, "spend": 14.0, "taps": 25, "installs": 2, "impressions": 700},
+  {"id": 5, "campaign_id": 444555666, "ad_group_id": 7, "text": "strength training", "match_type": "BROAD", "status": "ENABLED", "bid": 0.8, "spend": 6.0, "taps": 30, "installs": 4, "impressions": 600}
+ ]
+}
