@@ -1,0 +1,35 @@
+# How the ads bot may spend money. Every change here is a reviewed PR.
+# The bot can pause campaigns and keywords and move keyword bids between
+# bids.floor and bids.ceiling. It can't launch anything, add keywords or
+# raise a budget: those stay with Sai in the Apple Ads UI.
+
+[test]
+start_date = "2026-12-15"   # first day spend counts toward the cap
+kill_date = "2027-01-05"    # release + 30 days: pause everything from this day
+currency = "USD"
+
+[budget]
+lifetime_cap = 250.00        # total spend for the whole test
+pause_at_fraction = 0.95     # pause every campaign at 95% of the cap
+daily_cap = 10.00            # set in Apple Ads too; the bot flags overspend
+
+[bids]
+target_cpi = 4.00            # cost per install the bot steers toward
+ceiling = 2.00               # never bid more per tap
+floor = 0.30                 # never lower a bid below this
+step = 0.10                  # one bid change per keyword per run
+
+[keywords]
+min_taps_to_judge = 20       # no bid changes before this many taps
+pause_spend_without_install = 8.00   # 2 x target_cpi spent, 0 installs: pause
+lower_if_cpi_above = 6.00    # 1.5 x target: lower the bid one step
+raise_if_cpi_below = 2.40    # 0.6 x target, with min installs: raise one step
+raise_min_installs = 3
+
+[kill]
+min_d7_retention = 0.20      # STATUS.md kill rule 1
+min_organic_per_paid = 0.20  # STATUS.md kill rule 2: 1 organic per 5 paid
+
+[safety]
+dry_run = true               # true: log what would happen, change nothing
+max_changes_per_run = 10

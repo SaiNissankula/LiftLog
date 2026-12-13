@@ -1,0 +1,112 @@
+name: Ads
+
+# Daily Apple Ads run for the paid-ads test (ads/README.md).
+# Writes to Apple Ads only when ads/policy.toml has dry_run = false AND the
+# repo variable ADS_APPLY is "true". History lives on the ads-data branch.
+
+on:
+  pull_request:
+    paths: ["ads/**", ".github/workflows/ads.yml"]
+  schedule:
+    - cron: "0 12 * * *"   # 6 AM Central (CST)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ads-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Ads bot tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Unit tests
+        working-directory: ads
+        run: python -m unittest discover -s tests -t . -v
+
+  daily:
+    name: Daily run
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Check out history
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          if git ls-remote --exit-code "https://github.com/$REPO" ads-data >/dev/null; then
+            git clone --depth 1 --branch ads-data "https://x-access-token:$GH_TOKEN@github.com/$REPO" ads-data
+          else
+            git init -b ads-data ads-data
+            git -C ads-data remote add origin "https://x-access-token:$GH_TOKEN@github.com/$REPO"
+          fi
+
+      - name: Run
+        id: run
+        working-directory: ads
+        env:
+          APPLE_ADS_CLIENT_ID: ${{ secrets.APPLE_ADS_CLIENT_ID }}
+          APPLE_ADS_TEAM_ID: ${{ secrets.APPLE_ADS_TEAM_ID }}
+          APPLE_ADS_KEY_ID: ${{ secrets.APPLE_ADS_KEY_ID }}
+          APPLE_ADS_PRIVATE_KEY: ${{ secrets.APPLE_ADS_PRIVATE_KEY }}
+          APPLE_ADS_AD_ACCOUNT_ID: ${{ secrets.APPLE_ADS_AD_ACCOUNT_ID }}
+          ADS_APPLY: ${{ vars.ADS_APPLY }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          args=(--policy policy.toml --out ../build/ads)
+          if [[ -z "$APPLE_ADS_CLIENT_ID" ]]; then
+            if [[ "$EVENT" == schedule ]]; then
+              echo "No Apple Ads credentials yet; skipping the scheduled run." | tee -a "$GITHUB_STEP_SUMMARY"
+              echo "ran=false" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            # Manual run without credentials: demo from the fixture, history not kept.
+            args+=(--history ../build/demo-history.json --fixture fixtures/sample_snapshot.json)
+            echo "keep=false" >> "$GITHUB_OUTPUT"
+          else
+            args+=(--history ../ads-data/history.json)
+            [[ "$ADS_APPLY" == true ]] && args+=(--apply)
+            echo "keep=true" >> "$GITHUB_OUTPUT"
+          fi
+          python -m liftlog_ads.run "${args[@]}"
+          if [[ ! -f ../build/ads/summary.md ]]; then
+            echo "keep=false" >> "$GITHUB_OUTPUT"; echo "ran=false" >> "$GITHUB_OUTPUT"; exit 0  # before start_date
+          fi
+          cat ../build/ads/summary.md >> "$GITHUB_STEP_SUMMARY"
+          echo "ran=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload dashboard
+        if: steps.run.outputs.ran == 'true'
+        uses: actions/upload-artifact@v5
+        with:
+          name: ads-dashboard
+          path: build/ads/
+          retention-days: 90
+
+      - name: Save history
+        if: steps.run.outputs.keep == 'true'
+        working-directory: ads-data
+        run: |
+          cp ../build/ads/index.html ../build/ads/summary.md .
+          git add -A
+          git -c user.name="liftlog-ads-bot" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Ads run $(date -u +%F)" || exit 0
+          git push origin ads-data
